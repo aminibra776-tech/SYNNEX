@@ -1634,6 +1634,10 @@ export default function App() {
             </section>
           )}
         </main>
+
+        <footer className="py-4 text-center text-xs text-slate-400">
+          Created by Sora
+        </footer>
       </div>
 
       {/* Create / Join Class Modal */}
@@ -1732,7 +1736,7 @@ export default function App() {
                   Request Class Entry
                 </button>
               </form>
-            )<footer className="py-4 text-center text-xs text-slate-400/80 border-t border-slate-800/60">
+            )}
           </div>
         </div>
       )}
