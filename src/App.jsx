@@ -1,0 +1,1741 @@
+import { useState, useEffect, useCallback } from 'react';
+import { supabase } from './supabaseClient';
+import './App.css';
+
+const NAV_ITEMS = [
+  { id: 'announcements', label: 'Announcements' },
+  { id: 'discussions', label: 'Class Discussions' },
+  { id: 'deadlines', label: 'Academic Deadlines' },
+  { id: 'resources', label: 'Notes & Past Papers' },
+  { id: 'members', label: 'Class Access & Roles' },
+];
+
+const MAX_STORAGE_MB = 1024; // 1 GB strict cap per class
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [profile, setProfile] = useState(null);
+
+  // Memberships & Hierarchy
+  const [myMemberships, setMyMemberships] = useState([]);
+  const [activeClassId, setActiveClassId] = useState('');
+  const [activeTab, setActiveTab] = useState('announcements');
+
+  // Auth Gate Forms
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'join' | 'create'
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [inviteCodeInput, setInviteCodeInput] = useState('');
+  const [instNameInput, setInstNameInput] = useState('');
+  const [deptNameInput, setDeptNameInput] = useState('');
+  const [classNameInput, setClassNameInput] = useState('');
+  const [newClassCodeInput, setNewClassCodeInput] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authFeedback, setAuthFeedback] = useState({ type: '', text: '' });
+
+  // Active Class Data
+  const [announcements, setAnnouncements] = useState([]);
+  const [discussions, setDiscussions] = useState([]);
+  const [deadlines, setDeadlines] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [classRoster, setClassRoster] = useState([]);
+  const [dataLoading, setDataLoading] = useState(false);
+
+  // Module Form Inputs
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+
+  const [discUnit, setDiscUnit] = useState('');
+  const [discQuestion, setDiscQuestion] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState({});
+
+  const [dlUnit, setDlUnit] = useState('');
+  const [dlTitle, setDlTitle] = useState('');
+  const [dlDate, setDlDate] = useState('');
+  const [dlType, setDlType] = useState('Assignment');
+
+  const [resUnit, setResUnit] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
+  // Modal for creating/joining additional classes when already signed in
+  const [showClassModal, setShowClassModal] = useState(false);
+  const [modalMode, setModalMode] = useState('create');
+  const [modalInst, setModalInst] = useState('');
+  const [modalDept, setModalDept] = useState('');
+  const [modalClass, setModalClass] = useState('');
+  const [modalCode, setModalCode] = useState('');
+  const [modalJoinCode, setModalJoinCode] = useState('');
+  const [modalFeedback, setModalFeedback] = useState({ type: '', text: '' });
+
+  // Helper: Provision University/College -> Department -> Class
+  async function provisionClassHierarchy(instName, deptName, clsName, code) {
+    const cleanInst = instName.trim();
+    const cleanDept = deptName.trim();
+    const cleanCls = clsName.trim();
+    const cleanCode = code.trim().toUpperCase();
+
+    // 1. Find or insert University/College
+    let { data: inst } = await supabase
+      .from('institutions')
+      .select('id, name')
+      .ilike('name', cleanInst)
+      .maybeSingle();
+
+    if (!inst) {
+      const { data: createdInst, error: instErr } = await supabase
+        .from('institutions')
+        .insert({ name: cleanInst })
+        .select('id, name')
+        .single();
+      if (instErr) throw instErr;
+      inst = createdInst;
+    }
+
+    // 2. Find or insert Department
+    let { data: dept } = await supabase
+      .from('departments')
+      .select('id, name')
+      .eq('institution_id', inst.id)
+      .ilike('name', cleanDept)
+      .maybeSingle();
+
+    if (!dept) {
+      const { data: createdDept, error: deptErr } = await supabase
+        .from('departments')
+        .insert({ institution_id: inst.id, name: cleanDept })
+        .select('id, name')
+        .single();
+      if (deptErr) throw deptErr;
+      dept = createdDept;
+    }
+
+    // 3. Insert Class
+    const { data: newCls, error: clsErr } = await supabase
+      .from('classes')
+      .insert({
+        department_id: dept.id,
+        name: cleanCls,
+        invite_code: cleanCode,
+      })
+      .select('id, name, invite_code')
+      .single();
+
+    if (clsErr) {
+      if (clsErr.code === '23505') {
+        throw new Error('That class invite code is already taken. Pick another.');
+      }
+      throw clsErr;
+    }
+
+    return { inst, dept, newCls };
+  }
+
+  // Load user profile & memberships
+  const loadUserContext = useCallback(async (user) => {
+    if (!user) {
+      setProfile(null);
+      setMyMemberships([]);
+      setAuthLoading(false);
+      return;
+    }
+
+    // Ensure profile row exists
+    let { data: prof } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!prof) {
+      const fallbackName =
+        user.user_metadata?.full_name || user.email.split('@')[0];
+      const { data: inserted } = await supabase
+        .from('profiles')
+        .insert({ id: user.id, full_name: fallbackName, email: user.email })
+        .select('*')
+        .single();
+      prof = inserted;
+    }
+    setProfile(prof);
+
+    // Fetch user's class memberships joined with class -> department -> institution
+    const { data: mems } = await supabase
+      .from('class_memberships')
+      .select(`
+        id,
+        role,
+        status,
+        class_id,
+        classes (
+          id,
+          name,
+          invite_code,
+          departments (
+            id,
+            name,
+            institutions (
+              id,
+              name
+            )
+          )
+        )
+      `)
+      .eq('user_id', user.id);
+
+    const list = mems || [];
+    setMyMemberships(list);
+
+    const approved = list.filter((m) => m.status === 'approved');
+    if (approved.length > 0) {
+      setActiveClassId((prev) =>
+        approved.some((m) => m.class_id === prev) ? prev : approved[0].class_id
+      );
+    }
+    setAuthLoading(false);
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      setSession(initialSession);
+      loadUserContext(initialSession?.user || null);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      loadUserContext(nextSession?.user || null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, [loadUserContext]);
+
+  // Load isolated class data whenever activeClassId changes
+  const loadClassData = useCallback(async (classId) => {
+    if (!classId) return;
+    setDataLoading(true);
+
+    const [annRes, discRes, repRes, dlRes, resRes, rosterRes] = await Promise.all([
+      supabase
+        .from('announcements')
+        .select('*')
+        .eq('class_id', classId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('discussions')
+        .select('*')
+        .eq('class_id', classId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('discussion_replies')
+        .select('*')
+        .eq('class_id', classId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('deadlines')
+        .select('*')
+        .eq('class_id', classId)
+        .order('due_date', { ascending: true }),
+      supabase
+        .from('resources')
+        .select('*')
+        .eq('class_id', classId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('class_memberships')
+        .select('id, user_id, role, status, profiles(full_name, email)')
+        .eq('class_id', classId),
+    ]);
+
+    setAnnouncements(annRes.data || []);
+
+    const repliesByThread = {};
+    (repRes.data || []).forEach((r) => {
+      if (!repliesByThread[r.discussion_id]) repliesByThread[r.discussion_id] = [];
+      repliesByThread[r.discussion_id].push(r);
+    });
+    setDiscussions(
+      (discRes.data || []).map((d) => ({
+        ...d,
+        replies: repliesByThread[d.id] || [],
+      }))
+    );
+
+    setDeadlines(dlRes.data || []);
+    setResources(resRes.data || []);
+    setClassRoster(rosterRes.data || []);
+    setDataLoading(false);
+  }, []);
+
+  const approvedMemberships = myMemberships.filter((m) => m.status === 'approved');
+  const currentMembership =
+    approvedMemberships.find((m) => m.class_id === activeClassId) ||
+    approvedMemberships[0];
+
+  useEffect(() => {
+    if (currentMembership?.class_id) {
+      loadClassData(currentMembership.class_id);
+    }
+  }, [currentMembership?.class_id, loadClassData]);
+
+  if (authLoading) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card" style={{ textAlign: 'center' }}>
+          <div className="brand-title">SYNNEX</div>
+          <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            Connecting to SYNNEX Cloud...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // 1. LOGGED OUT: Sign In / Join Class / Create New Class
+  if (!session) {
+    async function handleSignIn(e) {
+      e.preventDefault();
+      setAuthFeedback({ type: '', text: '' });
+      setAuthBusy(true);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      setAuthBusy(false);
+      if (error) {
+        setAuthFeedback({ type: 'error', text: error.message });
+      }
+    }
+
+    async function handleJoinClassSignUp(e) {
+      e.preventDefault();
+      setAuthFeedback({ type: '', text: '' });
+      if (!fullName.trim() || !email.trim() || !password || !inviteCodeInput.trim()) {
+        setAuthFeedback({
+          type: 'error',
+          text: 'Fill in your name, email, password, and class invite code.',
+        });
+        return;
+      }
+      setAuthBusy(true);
+      try {
+        const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: fullName.trim() } },
+        });
+        if (signUpErr) throw signUpErr;
+
+        const user = signUpData.user;
+        if (!user) throw new Error('Account created—check email or sign in.');
+
+        await supabase.from('profiles').upsert({
+          id: user.id,
+          full_name: fullName.trim(),
+          email: email.trim(),
+        });
+
+        const { data: targetClass } = await supabase
+          .from('classes')
+          .select('id, name')
+          .eq('invite_code', inviteCodeInput.trim().toUpperCase())
+          .maybeSingle();
+
+        if (!targetClass) {
+          throw new Error(
+            'Account created, but no class matched that invite code. Sign in and enter a valid code.'
+          );
+        }
+
+        const { error: memErr } = await supabase.from('class_memberships').insert({
+          user_id: user.id,
+          class_id: targetClass.id,
+          role: 'Student',
+          status: 'pending',
+        });
+        if (memErr && memErr.code !== '23505') throw memErr;
+
+        await loadUserContext(user);
+      } catch (err) {
+        setAuthFeedback({ type: 'error', text: err.message });
+      } finally {
+        setAuthBusy(false);
+      }
+    }
+
+    async function handleCreateClassSignUp(e) {
+      e.preventDefault();
+      setAuthFeedback({ type: '', text: '' });
+      if (
+        !fullName.trim() ||
+        !email.trim() ||
+        !password ||
+        !instNameInput.trim() ||
+        !deptNameInput.trim() ||
+        !classNameInput.trim() ||
+        !newClassCodeInput.trim()
+      ) {
+        setAuthFeedback({
+          type: 'error',
+          text: 'Complete all fields including University/College, Department, Class, and Invite Code.',
+        });
+        return;
+      }
+      setAuthBusy(true);
+      try {
+        const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: fullName.trim() } },
+        });
+        if (signUpErr) throw signUpErr;
+
+        const user = signUpData.user;
+        if (!user) throw new Error('Account created—please sign in.');
+
+        await supabase.from('profiles').upsert({
+          id: user.id,
+          full_name: fullName.trim(),
+          email: email.trim(),
+        });
+
+        const { inst, dept, newCls } = await provisionClassHierarchy(
+          instNameInput,
+          deptNameInput,
+          classNameInput,
+          newClassCodeInput
+        );
+
+        const { error: memErr } = await supabase.from('class_memberships').insert({
+          user_id: user.id,
+          class_id: newCls.id,
+          role: 'Class Representative',
+          status: 'approved',
+        });
+        if (memErr) throw memErr;
+
+        await supabase.from('announcements').insert({
+          class_id: newCls.id,
+          title: `Welcome to ${newCls.name}`,
+          body: `${inst.name} → ${dept.name} → ${newCls.name}. Share invite code ${newCls.invite_code} with your classmates.`,
+          author_name: `${fullName.trim()} (Class Representative)`,
+          tag: 'Pinned',
+        });
+
+        await loadUserContext(user);
+      } catch (err) {
+        setAuthFeedback({ type: 'error', text: err.message });
+      } finally {
+        setAuthBusy(false);
+      }
+    }
+
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <div className="brand-title">SYNNEX</div>
+          <div className="brand-subtitle">
+            University/College → Department → Class Academic Hub
+          </div>
+
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={`auth-tab ${authMode === 'login' ? 'active' : ''}`}
+              onClick={() => {
+                setAuthMode('login');
+                setAuthFeedback({ type: '', text: '' });
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${authMode === 'join' ? 'active' : ''}`}
+              onClick={() => {
+                setAuthMode('join');
+                setAuthFeedback({ type: '', text: '' });
+              }}
+            >
+              Join Class
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${authMode === 'create' ? 'active' : ''}`}
+              onClick={() => {
+                setAuthMode('create');
+                setAuthFeedback({ type: '', text: '' });
+              }}
+            >
+              New Class
+            </button>
+          </div>
+
+          {authFeedback.text && (
+            <div
+              className={
+                authFeedback.type === 'error' ? 'error-banner' : 'success-banner'
+              }
+              style={{ marginBottom: '0.9rem' }}
+            >
+              {authFeedback.text}
+            </div>
+          )}
+
+          {authMode === 'login' && (
+            <form className="form-grid" onSubmit={handleSignIn}>
+              <input
+                className="input-field"
+                type="email"
+                placeholder="Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <input
+                className="input-field"
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn-primary" disabled={authBusy}>
+                {authBusy ? 'Signing in...' : 'Sign In to SYNNEX'}
+              </button>
+            </form>
+          )}
+
+          {authMode === 'join' && (
+            <form className="form-grid" onSubmit={handleJoinClassSignUp}>
+              <input
+                className="input-field"
+                placeholder="Your Full Name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <input
+                className="input-field"
+                type="email"
+                placeholder="Your Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <input
+                className="input-field"
+                type="password"
+                placeholder="Create Password (min 6 characters)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <input
+                className="input-field"
+                placeholder="Class Invite Code"
+                value={inviteCodeInput}
+                onChange={(e) => setInviteCodeInput(e.target.value)}
+              />
+              <button type="submit" className="btn-primary" disabled={authBusy}>
+                {authBusy ? 'Submitting...' : 'Create Account & Request Class Entry'}
+              </button>
+            </form>
+          )}
+
+          {authMode === 'create' && (
+            <form className="form-grid" onSubmit={handleCreateClassSignUp}>
+              <input
+                className="input-field"
+                placeholder="Your Name (Class Representative)"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <input
+                className="input-field"
+                type="email"
+                placeholder="Your Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <input
+                className="input-field"
+                type="password"
+                placeholder="Create Password (min 6 characters)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <input
+                className="input-field"
+                placeholder="1. University / College Name"
+                value={instNameInput}
+                onChange={(e) => setInstNameInput(e.target.value)}
+              />
+              <input
+                className="input-field"
+                placeholder="2. Department Name"
+                value={deptNameInput}
+                onChange={(e) => setDeptNameInput(e.target.value)}
+              />
+              <input
+                className="input-field"
+                placeholder="3. Class Name (e.g., BSc Nursing • Year 1)"
+                value={classNameInput}
+                onChange={(e) => setClassNameInput(e.target.value)}
+              />
+              <input
+                className="input-field"
+                placeholder="Unique Class Invite Code (e.g., NUR-Y1-2026)"
+                value={newClassCodeInput}
+                onChange={(e) => setNewClassCodeInput(e.target.value)}
+              />
+              <button type="submit" className="btn-primary" disabled={authBusy}>
+                {authBusy ? 'Provisioning...' : 'Launch Isolated Class Hub'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 2. LOGGED IN, BUT NO APPROVED CLASS YET (Waiting Room / Join or Create)
+  if (!currentMembership) {
+    const pendingList = myMemberships.filter((m) => m.status === 'pending');
+
+    async function handleWaitingJoin(e) {
+      e.preventDefault();
+      setAuthFeedback({ type: '', text: '' });
+      const { data: targetClass } = await supabase
+        .from('classes')
+        .select('id, name')
+        .eq('invite_code', inviteCodeInput.trim().toUpperCase())
+        .maybeSingle();
+
+      if (!targetClass) {
+        setAuthFeedback({ type: 'error', text: 'Invalid class invite code.' });
+        return;
+      }
+      const { error } = await supabase.from('class_memberships').insert({
+        user_id: session.user.id,
+        class_id: targetClass.id,
+        role: 'Student',
+        status: 'pending',
+      });
+      if (error) {
+        setAuthFeedback({
+          type: 'error',
+          text:
+            error.code === '23505'
+              ? 'You already requested access to that class.'
+              : error.message,
+        });
+        return;
+      }
+      setInviteCodeInput('');
+      setAuthFeedback({
+        type: 'success',
+        text: `Request sent to ${targetClass.name}. Refresh once your Class Rep approves.`,
+      });
+      loadUserContext(session.user);
+    }
+
+    async function handleWaitingCreate(e) {
+      e.preventDefault();
+      setAuthFeedback({ type: '', text: '' });
+      if (
+        !instNameInput.trim() ||
+        !deptNameInput.trim() ||
+        !classNameInput.trim() ||
+        !newClassCodeInput.trim()
+      ) {
+        setAuthFeedback({
+          type: 'error',
+          text: 'Fill in University/College, Department, Class Name, and Invite Code.',
+        });
+        return;
+      }
+      try {
+        const { newCls } = await provisionClassHierarchy(
+          instNameInput,
+          deptNameInput,
+          classNameInput,
+          newClassCodeInput
+        );
+        await supabase.from('class_memberships').insert({
+          user_id: session.user.id,
+          class_id: newCls.id,
+          role: 'Class Representative',
+          status: 'approved',
+        });
+        loadUserContext(session.user);
+      } catch (err) {
+        setAuthFeedback({ type: 'error', text: err.message });
+      }
+    }
+
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <div className="card-header">
+            <div>
+              <div className="brand-title">SYNNEX</div>
+              <div className="brand-subtitle">
+                Signed in as {profile?.full_name} ({session.user.email})
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => supabase.auth.signOut()}
+            >
+              Sign Out
+            </button>
+          </div>
+
+          {pendingList.length > 0 && (
+            <div className="card" style={{ marginTop: '1rem' }}>
+              <span className="badge badge-warn">Awaiting Class Rep Approval</span>
+              {pendingList.map((p) => (
+                <p key={p.id} style={{ marginTop: '0.5rem', fontSize: '0.88rem' }}>
+                  <strong>{p.classes?.name}</strong> (
+                  {p.classes?.departments?.institutions?.name})
+                </p>
+              ))}
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: '0.75rem' }}
+                onClick={() => loadUserContext(session.user)}
+              >
+                Check Approval Status
+              </button>
+            </div>
+          )}
+
+          {authFeedback.text && (
+            <div
+              className={
+                authFeedback.type === 'error' ? 'error-banner' : 'success-banner'
+              }
+              style={{ marginTop: '0.9rem' }}
+            >
+              {authFeedback.text}
+            </div>
+          )}
+
+          <form className="form-grid" style={{ marginTop: '1rem' }} onSubmit={handleWaitingJoin}>
+            <strong>Join a Class with Invite Code</strong>
+            <input
+              className="input-field"
+              placeholder="Class Invite Code"
+              value={inviteCodeInput}
+              onChange={(e) => setInviteCodeInput(e.target.value)}
+            />
+            <button type="submit" className="btn-primary">
+              Request Access
+            </button>
+          </form>
+
+          <form className="form-grid" style={{ marginTop: '1.25rem' }} onSubmit={handleWaitingCreate}>
+            <strong>Or Launch a New Class as Class Rep</strong>
+            <input
+              className="input-field"
+              placeholder="1. University / College Name"
+              value={instNameInput}
+              onChange={(e) => setInstNameInput(e.target.value)}
+            />
+            <input
+              className="input-field"
+              placeholder="2. Department Name"
+              value={deptNameInput}
+              onChange={(e) => setDeptNameInput(e.target.value)}
+            />
+            <input
+              className="input-field"
+              placeholder="3. Class Name"
+              value={classNameInput}
+              onChange={(e) => setClassNameInput(e.target.value)}
+            />
+            <input
+              className="input-field"
+              placeholder="Unique Invite Code"
+              value={newClassCodeInput}
+              onChange={(e) => setNewClassCodeInput(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary">
+              Create Isolated Class
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. APPROVED MEMBER WORKSPACE
+  const currentClass = currentMembership.classes;
+  const currentDepartment = currentClass?.departments;
+  const currentInstitution = currentDepartment?.institutions;
+  const role = currentMembership.role;
+  const canModerate = role === 'Founder' || role === 'Class Representative';
+
+  const pendingMembers = classRoster.filter((m) => m.status === 'pending');
+  const approvedMembers = classRoster.filter((m) => m.status === 'approved');
+
+  const usedMB = Number(
+    resources.reduce((sum, item) => sum + Number(item.size_mb), 0).toFixed(1)
+  );
+  const storagePercent = Math.min(
+    100,
+    Math.round((usedMB / MAX_STORAGE_MB) * 100)
+  );
+
+  // Module Action Handlers (Supabase Live)
+  async function handlePostAnnouncement(e) {
+    e.preventDefault();
+    if (!annTitle.trim() || !annBody.trim()) return;
+    const { error } = await supabase.from('announcements').insert({
+      class_id: currentClass.id,
+      title: annTitle.trim(),
+      body: annBody.trim(),
+      author_name: `${profile.full_name} (${role})`,
+      tag: 'Official',
+    });
+    if (!error) {
+      setAnnTitle('');
+      setAnnBody('');
+      loadClassData(currentClass.id);
+    }
+  }
+
+  async function handleCreateThread(e) {
+    e.preventDefault();
+    if (!discQuestion.trim()) return;
+    const { error } = await supabase.from('discussions').insert({
+      class_id: currentClass.id,
+      unit: discUnit.trim() || 'General',
+      question: discQuestion.trim(),
+      author_name: `${profile.full_name} (${role})`,
+    });
+    if (!error) {
+      setDiscUnit('');
+      setDiscQuestion('');
+      loadClassData(currentClass.id);
+    }
+  }
+
+  async function handleAddReply(threadId) {
+    const text = (replyDrafts[threadId] || '').trim();
+    if (!text) return;
+    const { error } = await supabase.from('discussion_replies').insert({
+      discussion_id: threadId,
+      class_id: currentClass.id,
+      author_name: `${profile.full_name} (${role})`,
+      text,
+    });
+    if (!error) {
+      setReplyDrafts({ ...replyDrafts, [threadId]: '' });
+      loadClassData(currentClass.id);
+    }
+  }
+
+  async function handleAddDeadline(e) {
+    e.preventDefault();
+    if (!dlTitle.trim() || !dlDate) return;
+    const { error } = await supabase.from('deadlines').insert({
+      class_id: currentClass.id,
+      unit: dlUnit.trim() || 'Unit',
+      title: dlTitle.trim(),
+      due_date: dlDate,
+      type: dlType,
+    });
+    if (!error) {
+      setDlUnit('');
+      setDlTitle('');
+      setDlDate('');
+      loadClassData(currentClass.id);
+    }
+  }
+
+  function handleFileSelect(e) {
+    setUploadError('');
+    const file = e.target.files?.[0];
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+    const lower = file.name.toLowerCase();
+    const isVideo =
+      file.type.startsWith('video/') ||
+      ['.mp4', '.mkv', '.avi', '.mov', '.webm'].some((ext) =>
+        lower.endsWith(ext)
+      );
+
+    if (isVideo) {
+      setUploadError(
+        'Video uploads are strictly disabled on SYNNEX to protect each class’s 1 GB storage cap.'
+      );
+      e.target.value = '';
+      setSelectedFile(null);
+      return;
+    }
+
+    const allowedExts = [
+      '.pdf',
+      '.doc',
+      '.docx',
+      '.ppt',
+      '.pptx',
+      '.txt',
+      '.png',
+      '.jpg',
+      '.jpeg',
+    ];
+    if (!allowedExts.some((ext) => lower.endsWith(ext))) {
+      setUploadError(
+        'Unsupported format. Upload PDFs, Word/PPT notes, or clear page scans only.'
+      );
+      e.target.value = '';
+      setSelectedFile(null);
+      return;
+    }
+
+    setSelectedFile(file);
+  }
+
+  async function handleUploadResource(e) {
+    e.preventDefault();
+    setUploadError('');
+    if (!selectedFile) {
+      setUploadError('Choose a PDF or document file first.');
+      return;
+    }
+    const fileMB = Math.max(
+      0.1,
+      Number((selectedFile.size / (1024 * 1024)).toFixed(2))
+    );
+    if (usedMB + fileMB > MAX_STORAGE_MB) {
+      setUploadError(
+        `Upload exceeds ${currentClass.name}’s isolated 1 GB (1024 MB) storage cap.`
+      );
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storagePath = `${currentClass.id}/${Date.now()}_${safeName}`;
+
+      const { error: storageErr } = await supabase.storage
+        .from('synnex-vault')
+        .upload(storagePath, selectedFile);
+      if (storageErr) throw storageErr;
+
+      const ext = selectedFile.name.split('.').pop()?.toUpperCase() || 'DOC';
+      const { error: dbErr } = await supabase.from('resources').insert({
+        class_id: currentClass.id,
+        title: selectedFile.name,
+        unit: resUnit.trim() || 'General Notes',
+        file_path: storagePath,
+        file_type: ext,
+        size_mb: fileMB,
+        uploaded_by: `${profile.full_name} (${role})`,
+      });
+      if (dbErr) throw dbErr;
+
+      setSelectedFile(null);
+      setResUnit('');
+      e.target.reset();
+      loadClassData(currentClass.id);
+    } catch (err) {
+      setUploadError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDownloadFile(resItem) {
+    const { data, error } = await supabase.storage
+      .from('synnex-vault')
+      .createSignedUrl(resItem.file_path, 60);
+    if (error || !data?.signedUrl) {
+      alert('Unable to generate download link: ' + (error?.message || 'Error'));
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  async function handleDeleteResource(resItem) {
+    await supabase.storage.from('synnex-vault').remove([resItem.file_path]);
+    await supabase.from('resources').delete().eq('id', resItem.id);
+    loadClassData(currentClass.id);
+  }
+
+  async function handleApproveMember(membershipId) {
+    await supabase
+      .from('class_memberships')
+      .update({ status: 'approved' })
+      .eq('id', membershipId);
+    loadClassData(currentClass.id);
+  }
+
+  async function handleRemoveMember(membershipId) {
+    await supabase.from('class_memberships').delete().eq('id', membershipId);
+    loadClassData(currentClass.id);
+  }
+
+  async function handleRoleChange(membershipId, newRole) {
+    await supabase
+      .from('class_memberships')
+      .update({ role: newRole })
+      .eq('id', membershipId);
+    loadClassData(currentClass.id);
+  }
+
+  async function handleCreateClassModal(e) {
+    e.preventDefault();
+    setModalFeedback({ type: '', text: '' });
+    if (
+      !modalInst.trim() ||
+      !modalDept.trim() ||
+      !modalClass.trim() ||
+      !modalCode.trim()
+    ) {
+      setModalFeedback({
+        type: 'error',
+        text: 'Fill in University/College, Department, Class Name, and Invite Code.',
+      });
+      return;
+    }
+    try {
+      const { newCls } = await provisionClassHierarchy(
+        modalInst,
+        modalDept,
+        modalClass,
+        modalCode
+      );
+      await supabase.from('class_memberships').insert({
+        user_id: session.user.id,
+        class_id: newCls.id,
+        role: 'Class Representative',
+        status: 'approved',
+      });
+      setModalInst('');
+      setModalDept('');
+      setModalClass('');
+      setModalCode('');
+      setShowClassModal(false);
+      await loadUserContext(session.user);
+      setActiveClassId(newCls.id);
+    } catch (err) {
+      setModalFeedback({ type: 'error', text: err.message });
+    }
+  }
+
+  async function handleJoinClassModal(e) {
+    e.preventDefault();
+    setModalFeedback({ type: '', text: '' });
+    const { data: target } = await supabase
+      .from('classes')
+      .select('id, name')
+      .eq('invite_code', modalJoinCode.trim().toUpperCase())
+      .maybeSingle();
+
+    if (!target) {
+      setModalFeedback({ type: 'error', text: 'Invalid class invite code.' });
+      return;
+    }
+    const { error } = await supabase.from('class_memberships').insert({
+      user_id: session.user.id,
+      class_id: target.id,
+      role: 'Student',
+      status: 'pending',
+    });
+    if (error) {
+      setModalFeedback({
+        type: 'error',
+        text:
+          error.code === '23505'
+            ? 'You already have an active or pending request for this class.'
+            : error.message,
+      });
+      return;
+    }
+    setModalJoinCode('');
+    setModalFeedback({
+      type: 'success',
+      text: `Request sent to "${target.name}". It will appear in your switcher once approved.`,
+    });
+    loadUserContext(session.user);
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-box">
+          <div className="brand-title">SYNNEX</div>
+          <div className="brand-subtitle">{currentInstitution?.name}</div>
+        </div>
+
+        <div className="hierarchy-card">
+          <span className="hierarchy-label">Department &amp; Active Class</span>
+          <div className="hierarchy-path">{currentDepartment?.name}</div>
+          <select
+            className="role-select"
+            style={{ width: '100%' }}
+            value={currentClass.id}
+            onChange={(e) => setActiveClassId(e.target.value)}
+          >
+            {approvedMemberships.map((m) => (
+              <option key={m.class_id} value={m.class_id}>
+                {m.classes?.name} ({m.role})
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ width: '100%', fontSize: '0.78rem', padding: '0.35rem' }}
+            onClick={() => {
+              setModalMode('create');
+              setModalFeedback({ type: '', text: '' });
+              setShowClassModal(true);
+            }}
+          >
+            + New or Join Class
+          </button>
+        </div>
+
+        <nav className="nav-list">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-btn ${activeTab === item.id ? 'active' : ''}`}
+              onClick={() => setActiveTab(item.id)}
+            >
+              <span>{item.label}</span>
+              {item.id === 'members' && canModerate && pendingMembers.length > 0 && (
+                <span className="badge badge-warn">{pendingMembers.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="storage-box">
+          <div className="storage-header">
+            <span>Class Storage</span>
+            <span>{usedMB} MB / 1 GB</span>
+          </div>
+          <div className="storage-bar">
+            <div
+              className="storage-fill"
+              style={{ width: `${storagePercent}%` }}
+            />
+          </div>
+          <div className="storage-note">
+            Isolated to this class • Docs only • No videos
+          </div>
+        </div>
+      </aside>
+
+      <div className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb-pill">
+            <span>{currentInstitution?.name}</span>
+            <span className="breadcrumb-sep">→</span>
+            <span>{currentDepartment?.name}</span>
+            <span className="breadcrumb-sep">→</span>
+            <span className="breadcrumb-class">{currentClass?.name}</span>
+          </div>
+
+          <div className="user-controls">
+            <span>
+              <strong>{profile?.full_name}</strong> ({role})
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => supabase.auth.signOut()}
+            >
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        <main className="content-body">
+          {dataLoading && (
+            <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
+              Syncing class data...
+            </p>
+          )}
+
+          {/* ANNOUNCEMENTS */}
+          {activeTab === 'announcements' && (
+            <section>
+              <div className="page-header">
+                <h1 className="page-title">Class Announcements</h1>
+                <p className="page-desc">
+                  Private notices exclusively for {currentClass?.name}.
+                </p>
+              </div>
+
+              {canModerate && (
+                <form className="card form-grid" onSubmit={handlePostAnnouncement}>
+                  <strong>Post Class Announcement</strong>
+                  <input
+                    className="input-field"
+                    placeholder="Headline (e.g., Tomorrow’s lecture moved to Room 12)"
+                    value={annTitle}
+                    onChange={(e) => setAnnTitle(e.target.value)}
+                  />
+                  <textarea
+                    className="textarea-field"
+                    rows={3}
+                    placeholder="Write clear details for your class..."
+                    value={annBody}
+                    onChange={(e) => setAnnBody(e.target.value)}
+                  />
+                  <div>
+                    <button type="submit" className="btn-primary">
+                      Publish to Class
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {announcements.length === 0 ? (
+                <div className="card">
+                  <p style={{ color: 'var(--text-muted)' }}>
+                    No announcements posted in {currentClass?.name} yet.
+                  </p>
+                </div>
+              ) : (
+                announcements.map((item) => (
+                  <div key={item.id} className="card">
+                    <div className="card-header">
+                      <div>
+                        <span className="badge">{item.tag}</span>
+                        <h3 style={{ marginTop: '0.45rem' }}>{item.title}</h3>
+                      </div>
+                      {canModerate && (
+                        <button
+                          className="btn-danger"
+                          onClick={async () => {
+                            await supabase
+                              .from('announcements')
+                              .delete()
+                              .eq('id', item.id);
+                            loadClassData(currentClass.id);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <p style={{ color: 'var(--text-main)', marginTop: '0.35rem' }}>
+                      {item.body}
+                    </p>
+                    <div className="card-meta">
+                      Posted by {item.author_name} •{' '}
+                      {new Date(item.created_at).toLocaleDateString()}
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {/* CLASS DISCUSSIONS */}
+          {activeTab === 'discussions' && (
+            <section>
+              <div className="page-header">
+                <h1 className="page-title">Class Discussions</h1>
+                <p className="page-desc">
+                  Isolated Q&amp;A threads for {currentClass?.name}.
+                </p>
+              </div>
+
+              <form className="card form-grid" onSubmit={handleCreateThread}>
+                <strong>Start a Study Thread</strong>
+                <input
+                  className="input-field"
+                  placeholder="Unit code or subject"
+                  value={discUnit}
+                  onChange={(e) => setDiscUnit(e.target.value)}
+                />
+                <textarea
+                  className="textarea-field"
+                  rows={2}
+                  placeholder="Ask your classmates a question..."
+                  value={discQuestion}
+                  onChange={(e) => setDiscQuestion(e.target.value)}
+                />
+                <div>
+                  <button type="submit" className="btn-primary">
+                    Post Question
+                  </button>
+                </div>
+              </form>
+
+              {discussions.length === 0 ? (
+                <div className="card">
+                  <p style={{ color: 'var(--text-muted)' }}>
+                    No study threads started in {currentClass?.name} yet.
+                  </p>
+                </div>
+              ) : (
+                discussions.map((thread) => (
+                  <div key={thread.id} className="card">
+                    <div className="card-header">
+                      <div>
+                        <span className="badge">{thread.unit}</span>
+                        <h3 style={{ marginTop: '0.45rem' }}>{thread.question}</h3>
+                      </div>
+                      {canModerate && (
+                        <button
+                          className="btn-danger"
+                          onClick={async () => {
+                            await supabase
+                              .from('discussions')
+                              .delete()
+                              .eq('id', thread.id);
+                            loadClassData(currentClass.id);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                    <div className="card-meta">Started by {thread.author_name}</div>
+
+                    <div className="reply-list">
+                      {thread.replies.map((rep) => (
+                        <div key={rep.id} className="reply-item">
+                          <strong>{rep.author_name}:</strong> {rep.text}
+                        </div>
+                      ))}
+                      <div className="form-row" style={{ marginTop: '0.35rem' }}>
+                        <input
+                          className="input-field"
+                          style={{ flex: 1 }}
+                          placeholder="Write a reply..."
+                          value={replyDrafts[thread.id] || ''}
+                          onChange={(e) =>
+                            setReplyDrafts({
+                              ...replyDrafts,
+                              [thread.id]: e.target.value,
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => handleAddReply(thread.id)}
+                        >
+                          Reply
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {/* ACADEMIC DEADLINES */}
+          {activeTab === 'deadlines' && (
+            <section>
+              <div className="page-header">
+                <h1 className="page-title">Academic Deadlines</h1>
+                <p className="page-desc">
+                  CATs, assignments, and lab due dates for {currentClass?.name}.
+                </p>
+              </div>
+
+              {canModerate && (
+                <form className="card form-grid" onSubmit={handleAddDeadline}>
+                  <strong>Add Class Deadline</strong>
+                  <div className="form-row">
+                    <input
+                      className="input-field"
+                      style={{ flex: 1 }}
+                      placeholder="Unit name / code"
+                      value={dlUnit}
+                      onChange={(e) => setDlUnit(e.target.value)}
+                    />
+                    <select
+                      className="role-select"
+                      value={dlType}
+                      onChange={(e) => setDlType(e.target.value)}
+                    >
+                      <option value="Assignment">Assignment</option>
+                      <option value="Exam / CAT">Exam / CAT</option>
+                      <option value="Lab Report">Lab Report</option>
+                      <option value="Presentation">Presentation</option>
+                    </select>
+                    <input
+                      type="date"
+                      className="input-field"
+                      style={{ width: 'auto' }}
+                      value={dlDate}
+                      onChange={(e) => setDlDate(e.target.value)}
+                    />
+                  </div>
+                  <input
+                    className="input-field"
+                    placeholder="Deadline title"
+                    value={dlTitle}
+                    onChange={(e) => setDlTitle(e.target.value)}
+                  />
+                  <div>
+                    <button type="submit" className="btn-primary">
+                      Save Deadline
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {deadlines.length === 0 ? (
+                <div className="card">
+                  <p style={{ color: 'var(--text-muted)' }}>
+                    No upcoming deadlines recorded for {currentClass?.name} yet.
+                  </p>
+                </div>
+              ) : (
+                deadlines.map((dl) => (
+                  <div key={dl.id} className="card">
+                    <div className="card-header">
+                      <div>
+                        <span className="badge badge-warn">{dl.type}</span>{' '}
+                        <span className="badge">{dl.unit}</span>
+                        <h3 style={{ marginTop: '0.45rem' }}>{dl.title}</h3>
+                      </div>
+                      {canModerate && (
+                        <button
+                          className="btn-danger"
+                          onClick={async () => {
+                            await supabase
+                              .from('deadlines')
+                              .delete()
+                              .eq('id', dl.id);
+                            loadClassData(currentClass.id);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div className="card-meta">Due Date: {dl.due_date}</div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {/* NOTES & PAST PAPERS */}
+          {activeTab === 'resources' && (
+            <section>
+              <div className="page-header">
+                <h1 className="page-title">Notes &amp; Past Papers</h1>
+                <p className="page-desc">
+                  Cloud 1 GB vault for {currentClass?.name} ({usedMB} MB / 1024 MB used). Video uploads blocked.
+                </p>
+              </div>
+
+              <form className="card form-grid" onSubmit={handleUploadResource}>
+                <strong>Upload Notes or Past Paper</strong>
+                <input
+                  className="input-field"
+                  placeholder="Unit or subject name"
+                  value={resUnit}
+                  onChange={(e) => setResUnit(e.target.value)}
+                />
+                <input
+                  type="file"
+                  className="input-field"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.png,.jpg,.jpeg"
+                  onChange={handleFileSelect}
+                />
+                {uploadError && <div className="error-banner">{uploadError}</div>}
+                <div>
+                  <button type="submit" className="btn-primary" disabled={uploading}>
+                    {uploading ? 'Uploading to Vault...' : 'Upload to Class Vault'}
+                  </button>
+                </div>
+              </form>
+
+              {resources.length === 0 ? (
+                <div className="card">
+                  <p style={{ color: 'var(--text-muted)' }}>
+                    No notes or past papers uploaded to {currentClass?.name} yet.
+                  </p>
+                </div>
+              ) : (
+                resources.map((res) => (
+                  <div key={res.id} className="card">
+                    <div className="card-header">
+                      <div>
+                        <span className="badge badge-ok">{res.file_type}</span>{' '}
+                        <span className="badge">{res.unit}</span>
+                        <h3 style={{ marginTop: '0.45rem' }}>{res.title}</h3>
+                      </div>
+                      <div className="form-row">
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => handleDownloadFile(res)}
+                        >
+                          Download
+                        </button>
+                        {canModerate && (
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => handleDeleteResource(res)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="card-meta">
+                      Size: {res.size_mb} MB • Uploaded by {res.uploaded_by}
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {/* CLASS ACCESS & ROLES */}
+          {activeTab === 'members' && (
+            <section>
+              <div className="page-header">
+                <h1 className="page-title">Class Access &amp; Roles</h1>
+                <p className="page-desc">
+                  Share your class invite code and approve classmates for {currentClass?.name}.
+                </p>
+              </div>
+
+              <div className="card">
+                <strong>Class Hierarchy &amp; Invite Code</strong>
+                <p style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>
+                  <strong>{currentInstitution?.name}</strong> →{' '}
+                  <strong>{currentDepartment?.name}</strong> →{' '}
+                  <strong>{currentClass?.name}</strong>
+                </p>
+                <p style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>
+                  Class Invite Code:{' '}
+                  <span className="badge" style={{ fontSize: '0.88rem' }}>
+                    {currentClass?.invite_code}
+                  </span>
+                </p>
+              </div>
+
+              {canModerate && (
+                <div className="card">
+                  <strong style={{ display: 'block', marginBottom: '0.75rem' }}>
+                    Pending Student Requests ({pendingMembers.length})
+                  </strong>
+                  {pendingMembers.length === 0 ? (
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                      No pending student requests for {currentClass?.name}.
+                    </p>
+                  ) : (
+                    pendingMembers.map((req) => (
+                      <div
+                        key={req.id}
+                        className="form-row"
+                        style={{
+                          justifyContent: 'space-between',
+                          padding: '0.6rem 0',
+                          borderTop: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div>
+                          <strong>{req.profiles?.full_name}</strong>{' '}
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                            ({req.profiles?.email})
+                          </span>
+                        </div>
+                        <div className="form-row">
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => handleApproveMember(req.id)}
+                          >
+                            Approve Student
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => handleRemoveMember(req.id)}
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              <div className="card">
+                <strong style={{ display: 'block', marginBottom: '0.75rem' }}>
+                  Class Roster ({approvedMembers.length})
+                </strong>
+                {approvedMembers.map((member) => (
+                  <div
+                    key={member.id}
+                    className="form-row"
+                    style={{
+                      justifyContent: 'space-between',
+                      padding: '0.6rem 0',
+                      borderTop: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div>
+                      <strong>{member.profiles?.full_name}</strong>{' '}
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                        ({member.profiles?.email})
+                      </span>
+                    </div>
+                    <div className="form-row">
+                      {canModerate && member.user_id !== session.user.id ? (
+                        <>
+                          <select
+                            className="role-select"
+                            value={member.role}
+                            onChange={(e) =>
+                              handleRoleChange(member.id, e.target.value)
+                            }
+                          >
+                            <option value="Student">Student</option>
+                            <option value="Class Representative">
+                              Class Representative
+                            </option>
+                          </select>
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => handleRemoveMember(member.id)}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      ) : (
+                        <span className="badge">{member.role}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+
+      {/* Create / Join Class Modal */}
+      {showClassModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowClassModal(false)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="card-header">
+              <h3>Create or Join a Class</h3>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => setShowClassModal(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="auth-tabs">
+              <button
+                type="button"
+                className={`auth-tab ${modalMode === 'create' ? 'active' : ''}`}
+                onClick={() => {
+                  setModalMode('create');
+                  setModalFeedback({ type: '', text: '' });
+                }}
+              >
+                Create New Class
+              </button>
+              <button
+                type="button"
+                className={`auth-tab ${modalMode === 'join' ? 'active' : ''}`}
+                onClick={() => {
+                  setModalMode('join');
+                  setModalFeedback({ type: '', text: '' });
+                }}
+              >
+                Join with Invite Code
+              </button>
+            </div>
+
+            {modalFeedback.text && (
+              <div
+                className={
+                  modalFeedback.type === 'error'
+                    ? 'error-banner'
+                    : 'success-banner'
+                }
+                style={{ marginBottom: '0.85rem' }}
+              >
+                {modalFeedback.text}
+              </div>
+            )}
+
+            {modalMode === 'create' ? (
+              <form className="form-grid" onSubmit={handleCreateClassModal}>
+                <input
+                  className="input-field"
+                  placeholder="1. University / College Name"
+                  value={modalInst}
+                  onChange={(e) => setModalInst(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="2. Department Name"
+                  value={modalDept}
+                  onChange={(e) => setModalDept(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="3. Class Name"
+                  value={modalClass}
+                  onChange={(e) => setModalClass(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="Unique Invite Code"
+                  value={modalCode}
+                  onChange={(e) => setModalCode(e.target.value)}
+                />
+                <button type="submit" className="btn-primary">
+                  Launch Isolated Class (1 GB Vault)
+                </button>
+              </form>
+            ) : (
+              <form className="form-grid" onSubmit={handleJoinClassModal}>
+                <input
+                  className="input-field"
+                  placeholder="Enter Class Invite Code"
+                  value={modalJoinCode}
+                  onChange={(e) => setModalJoinCode(e.target.value)}
+                />
+                <button type="submit" className="btn-primary">
+                  Request Class Entry
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
