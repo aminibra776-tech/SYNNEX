@@ -793,7 +793,7 @@ export default function App() {
   const pendingMembers = classRoster.filter((m) => m.status === 'pending');
   const approvedMembers = classRoster.filter((m) => m.status === 'approved');
 
-  // Sort roster: Class Representative -> Assistant Class Representative -> Student
+  // Strict Class Hierarchy: Class Representative -> Assistant Class Representative -> Student
   const sortedRoster = [...approvedMembers].sort((a, b) => {
     const rankDiff = (ROLE_RANK[a.role] ?? 99) - (ROLE_RANK[b.role] ?? 99);
     if (rankDiff !== 0) return rankDiff;
@@ -821,11 +821,13 @@ export default function App() {
       author_name: `${profile.full_name} (${role})`,
       tag: 'Official',
     });
-    if (!error) {
-      setAnnTitle('');
-      setAnnBody('');
-      loadClassData(currentClass.id);
+    if (error) {
+      alert('Could not post announcement: ' + error.message);
+      return;
     }
+    setAnnTitle('');
+    setAnnBody('');
+    loadClassData(currentClass.id);
   }
 
   async function handleCreateThread(e) {
@@ -837,11 +839,13 @@ export default function App() {
       question: discQuestion.trim(),
       author_name: `${profile.full_name} (${role})`,
     });
-    if (!error) {
-      setDiscUnit('');
-      setDiscQuestion('');
-      loadClassData(currentClass.id);
+    if (error) {
+      alert('Could not create discussion thread: ' + error.message);
+      return;
     }
+    setDiscUnit('');
+    setDiscQuestion('');
+    loadClassData(currentClass.id);
   }
 
   async function handleAddReply(threadId) {
@@ -853,10 +857,12 @@ export default function App() {
       author_name: `${profile.full_name} (${role})`,
       text,
     });
-    if (!error) {
-      setReplyDrafts({ ...replyDrafts, [threadId]: '' });
-      loadClassData(currentClass.id);
+    if (error) {
+      alert('Could not post reply: ' + error.message);
+      return;
     }
+    setReplyDrafts({ ...replyDrafts, [threadId]: '' });
+    loadClassData(currentClass.id);
   }
 
   async function handleAddDeadline(e) {
@@ -869,12 +875,14 @@ export default function App() {
       due_date: dlDate,
       type: dlType,
     });
-    if (!error) {
-      setDlUnit('');
-      setDlTitle('');
-      setDlDate('');
-      loadClassData(currentClass.id);
+    if (error) {
+      alert('Could not save deadline: ' + error.message);
+      return;
     }
+    setDlUnit('');
+    setDlTitle('');
+    setDlDate('');
+    loadClassData(currentClass.id);
   }
 
   function handleFileSelect(e) {
@@ -986,29 +994,51 @@ export default function App() {
   }
 
   async function handleDeleteResource(resItem) {
+    const { error } = await supabase
+      .from('resources')
+      .delete()
+      .eq('id', resItem.id);
+    if (error) {
+      alert('Could not delete file: ' + error.message);
+      return;
+    }
     await supabase.storage.from('synnex-vault').remove([resItem.file_path]);
-    await supabase.from('resources').delete().eq('id', resItem.id);
     loadClassData(currentClass.id);
   }
 
   async function handleApproveMember(membershipId) {
-    await supabase
+    const { error } = await supabase
       .from('class_memberships')
       .update({ status: 'approved' })
       .eq('id', membershipId);
+    if (error) {
+      alert('Could not approve student: ' + error.message);
+      return;
+    }
     loadClassData(currentClass.id);
   }
 
   async function handleRemoveMember(membershipId) {
-    await supabase.from('class_memberships').delete().eq('id', membershipId);
+    const { error } = await supabase
+      .from('class_memberships')
+      .delete()
+      .eq('id', membershipId);
+    if (error) {
+      alert('Could not remove member: ' + error.message);
+      return;
+    }
     loadClassData(currentClass.id);
   }
 
   async function handleRoleChange(membershipId, newRole) {
-    await supabase
+    const { error } = await supabase
       .from('class_memberships')
       .update({ role: newRole })
       .eq('id', membershipId);
+    if (error) {
+      alert('Could not update role: ' + error.message);
+      return;
+    }
     loadClassData(currentClass.id);
   }
 
@@ -1239,12 +1269,17 @@ export default function App() {
                       </div>
                       {canModerate && (
                         <button
+                          type="button"
                           className="btn-danger"
                           onClick={async () => {
-                            await supabase
+                            const { error } = await supabase
                               .from('announcements')
                               .delete()
                               .eq('id', item.id);
+                            if (error) {
+                              alert('Could not remove announcement: ' + error.message);
+                              return;
+                            }
                             loadClassData(currentClass.id);
                           }}
                         >
@@ -1313,12 +1348,17 @@ export default function App() {
                       </div>
                       {canModerate && (
                         <button
+                          type="button"
                           className="btn-danger"
                           onClick={async () => {
-                            await supabase
+                            const { error } = await supabase
                               .from('discussions')
                               .delete()
                               .eq('id', thread.id);
+                            if (error) {
+                              alert('Could not delete thread: ' + error.message);
+                              return;
+                            }
                             loadClassData(currentClass.id);
                           }}
                         >
@@ -1432,12 +1472,17 @@ export default function App() {
                       </div>
                       {canModerate && (
                         <button
+                          type="button"
                           className="btn-danger"
                           onClick={async () => {
-                            await supabase
+                            const { error } = await supabase
                               .from('deadlines')
                               .delete()
                               .eq('id', dl.id);
+                            if (error) {
+                              alert('Could not remove deadline: ' + error.message);
+                              return;
+                            }
                             loadClassData(currentClass.id);
                           }}
                         >
@@ -1605,19 +1650,24 @@ export default function App() {
                   Class Roster ({sortedRoster.length})
                 </strong>
                 {sortedRoster.map((member) => {
+                  const isTargetFounder = member.role === 'Founder';
                   const isTargetLeader =
-                    member.role === 'Founder' ||
+                    isTargetFounder ||
                     member.role === 'Class Representative' ||
                     member.role === 'Assistant Class Representative';
 
                   const canChangeRole =
-                    isClassRep && member.user_id !== session.user.id;
+                    isClassRep &&
+                    !isTargetFounder &&
+                    member.user_id !== session.user.id;
 
                   const canRemoveTarget =
                     member.user_id !== session.user.id &&
+                    !isTargetFounder &&
                     (isClassRep || (isAssistantRep && !isTargetLeader));
 
                   const badgeClass =
+                    member.role === 'Founder' ||
                     member.role === 'Class Representative'
                       ? 'badge badge-ok'
                       : member.role === 'Assistant Class Representative'
@@ -1689,4 +1739,106 @@ export default function App() {
         </footer>
       </div>
 
-      {/*
+      {/* Create / Join Class Modal */}
+      {showClassModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowClassModal(false)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="card-header">
+              <h3>Create or Join a Class</h3>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => setShowClassModal(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="auth-tabs">
+              <button
+                type="button"
+                className={`auth-tab ${modalMode === 'create' ? 'active' : ''}`}
+                onClick={() => {
+                  setModalMode('create');
+                  setModalFeedback({ type: '', text: '' });
+                }}
+              >
+                Create New Class
+              </button>
+              <button
+                type="button"
+                className={`auth-tab ${modalMode === 'join' ? 'active' : ''}`}
+                onClick={() => {
+                  setModalMode('join');
+                  setModalFeedback({ type: '', text: '' });
+                }}
+              >
+                Join with Invite Code
+              </button>
+            </div>
+
+            {modalFeedback.text && (
+              <div
+                className={
+                  modalFeedback.type === 'error'
+                    ? 'error-banner'
+                    : 'success-banner'
+                }
+                style={{ marginBottom: '0.85rem' }}
+              >
+                {modalFeedback.text}
+              </div>
+            )}
+
+            {modalMode === 'create' ? (
+              <form className="form-grid" onSubmit={handleCreateClassModal}>
+                <input
+                  className="input-field"
+                  placeholder="1. University / College Name"
+                  value={modalInst}
+                  onChange={(e) => setModalInst(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="2. Department Name"
+                  value={modalDept}
+                  onChange={(e) => setModalDept(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="3. Class Name"
+                  value={modalClass}
+                  onChange={(e) => setModalClass(e.target.value)}
+                />
+                <input
+                  className="input-field"
+                  placeholder="Unique Invite Code"
+                  value={modalCode}
+                  onChange={(e) => setModalCode(e.target.value)}
+                />
+                <button type="submit" className="btn-primary">
+                  Launch Isolated Class (1 GB Vault)
+                </button>
+              </form>
+            ) : (
+              <form className="form-grid" onSubmit={handleJoinClassModal}>
+                <input
+                  className="input-field"
+                  placeholder="Enter Class Invite Code"
+                  value={modalJoinCode}
+                  onChange={(e) => setModalJoinCode(e.target.value)}
+                />
+                <button type="submit" className="btn-primary">
+                  Request Class Entry
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
