@@ -12,6 +12,13 @@ const NAV_ITEMS = [
 
 const MAX_STORAGE_MB = 1024; // 1 GB strict cap per class
 
+const ROLE_RANK = {
+  Founder: 0,
+  'Class Representative': 1,
+  'Assistant Class Representative': 2,
+  Student: 3,
+};
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -777,11 +784,23 @@ export default function App() {
   const currentClass = currentMembership.classes;
   const currentDepartment = currentClass?.departments;
   const currentInstitution = currentDepartment?.institutions;
+
   const role = currentMembership.role;
-  const canModerate = role === 'Founder' || role === 'Class Representative';
+  const isClassRep = role === 'Founder' || role === 'Class Representative';
+  const isAssistantRep = role === 'Assistant Class Representative';
+  const canModerate = isClassRep || isAssistantRep;
 
   const pendingMembers = classRoster.filter((m) => m.status === 'pending');
   const approvedMembers = classRoster.filter((m) => m.status === 'approved');
+
+  // Sort roster: Class Representative -> Assistant Class Representative -> Student
+  const sortedRoster = [...approvedMembers].sort((a, b) => {
+    const rankDiff = (ROLE_RANK[a.role] ?? 99) - (ROLE_RANK[b.role] ?? 99);
+    if (rankDiff !== 0) return rankDiff;
+    return (a.profiles?.full_name || '').localeCompare(
+      b.profiles?.full_name || ''
+    );
+  });
 
   const usedMB = Number(
     resources.reduce((sum, item) => sum + Number(item.size_mb), 0).toFixed(1)
@@ -1514,7 +1533,7 @@ export default function App() {
               <div className="page-header">
                 <h1 className="page-title">Class Access &amp; Roles</h1>
                 <p className="page-desc">
-                  Share your class invite code and approve classmates for {currentClass?.name}.
+                  Share your class invite code and manage the class hierarchy for {currentClass?.name}.
                 </p>
               </div>
 
@@ -1583,27 +1602,51 @@ export default function App() {
 
               <div className="card">
                 <strong style={{ display: 'block', marginBottom: '0.75rem' }}>
-                  Class Roster ({approvedMembers.length})
+                  Class Roster ({sortedRoster.length})
                 </strong>
-                {approvedMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="form-row"
-                    style={{
-                      justifyContent: 'space-between',
-                      padding: '0.6rem 0',
-                      borderTop: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div>
-                      <strong>{member.profiles?.full_name}</strong>{' '}
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                        ({member.profiles?.email})
-                      </span>
-                    </div>
-                    <div className="form-row">
-                      {canModerate && member.user_id !== session.user.id ? (
-                        <>
+                {sortedRoster.map((member) => {
+                  const isTargetLeader =
+                    member.role === 'Founder' ||
+                    member.role === 'Class Representative' ||
+                    member.role === 'Assistant Class Representative';
+
+                  const canChangeRole =
+                    isClassRep && member.user_id !== session.user.id;
+
+                  const canRemoveTarget =
+                    member.user_id !== session.user.id &&
+                    (isClassRep || (isAssistantRep && !isTargetLeader));
+
+                  const badgeClass =
+                    member.role === 'Class Representative'
+                      ? 'badge badge-ok'
+                      : member.role === 'Assistant Class Representative'
+                      ? 'badge badge-warn'
+                      : 'badge';
+
+                  return (
+                    <div
+                      key={member.id}
+                      className="form-row"
+                      style={{
+                        justifyContent: 'space-between',
+                        padding: '0.6rem 0',
+                        borderTop: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div>
+                        <strong>{member.profiles?.full_name}</strong>{' '}
+                        <span
+                          style={{
+                            color: 'var(--text-muted)',
+                            fontSize: '0.84rem',
+                          }}
+                        >
+                          ({member.profiles?.email})
+                        </span>
+                      </div>
+                      <div className="form-row">
+                        {canChangeRole ? (
                           <select
                             className="role-select"
                             value={member.role}
@@ -1612,10 +1655,18 @@ export default function App() {
                             }
                           >
                             <option value="Student">Student</option>
+                            <option value="Assistant Class Representative">
+                              Assistant Class Representative
+                            </option>
                             <option value="Class Representative">
                               Class Representative
                             </option>
                           </select>
+                        ) : (
+                          <span className={badgeClass}>{member.role}</span>
+                        )}
+
+                        {canRemoveTarget && (
                           <button
                             type="button"
                             className="btn-danger"
@@ -1623,13 +1674,11 @@ export default function App() {
                           >
                             Remove
                           </button>
-                        </>
-                      ) : (
-                        <span className="badge">{member.role}</span>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}
@@ -1640,106 +1689,4 @@ export default function App() {
         </footer>
       </div>
 
-      {/* Create / Join Class Modal */}
-      {showClassModal && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setShowClassModal(false)}
-        >
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="card-header">
-              <h3>Create or Join a Class</h3>
-              <button
-                type="button"
-                className="btn-danger"
-                onClick={() => setShowClassModal(false)}
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="auth-tabs">
-              <button
-                type="button"
-                className={`auth-tab ${modalMode === 'create' ? 'active' : ''}`}
-                onClick={() => {
-                  setModalMode('create');
-                  setModalFeedback({ type: '', text: '' });
-                }}
-              >
-                Create New Class
-              </button>
-              <button
-                type="button"
-                className={`auth-tab ${modalMode === 'join' ? 'active' : ''}`}
-                onClick={() => {
-                  setModalMode('join');
-                  setModalFeedback({ type: '', text: '' });
-                }}
-              >
-                Join with Invite Code
-              </button>
-            </div>
-
-            {modalFeedback.text && (
-              <div
-                className={
-                  modalFeedback.type === 'error'
-                    ? 'error-banner'
-                    : 'success-banner'
-                }
-                style={{ marginBottom: '0.85rem' }}
-              >
-                {modalFeedback.text}
-              </div>
-            )}
-
-            {modalMode === 'create' ? (
-              <form className="form-grid" onSubmit={handleCreateClassModal}>
-                <input
-                  className="input-field"
-                  placeholder="1. University / College Name"
-                  value={modalInst}
-                  onChange={(e) => setModalInst(e.target.value)}
-                />
-                <input
-                  className="input-field"
-                  placeholder="2. Department Name"
-                  value={modalDept}
-                  onChange={(e) => setModalDept(e.target.value)}
-                />
-                <input
-                  className="input-field"
-                  placeholder="3. Class Name"
-                  value={modalClass}
-                  onChange={(e) => setModalClass(e.target.value)}
-                />
-                <input
-                  className="input-field"
-                  placeholder="Unique Invite Code"
-                  value={modalCode}
-                  onChange={(e) => setModalCode(e.target.value)}
-                />
-                <button type="submit" className="btn-primary">
-                  Launch Isolated Class (1 GB Vault)
-                </button>
-              </form>
-            ) : (
-              <form className="form-grid" onSubmit={handleJoinClassModal}>
-                <input
-                  className="input-field"
-                  placeholder="Enter Class Invite Code"
-                  value={modalJoinCode}
-                  onChange={(e) => setModalJoinCode(e.target.value)}
-                />
-                <button type="submit" className="btn-primary">
-                  Request Class Entry
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+      {/*
