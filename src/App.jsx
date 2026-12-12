@@ -1733,8 +1733,6 @@ export default function App() {
                 </button>
               </form>
             )<footer className="py-4 text-center text-xs text-slate-400/80 border-t border-slate-800/60">
-  SYNNEX Academic Hub · Created by <span className="text-sky-400 font-medium">Sora</span>
-</footer>}
           </div>
         </div>
       )}
