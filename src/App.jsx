@@ -49,6 +49,7 @@ export default function App() {
   const [resources, setResources] = useState([]);
   const [classRoster, setClassRoster] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
 
   // Module Form Inputs
   const [annTitle, setAnnTitle] = useState('');
@@ -79,67 +80,35 @@ const [expiryHours, setExpiryHours] = useState(24);
   const [modalJoinCode, setModalJoinCode] = useState('');
   const [modalFeedback, setModalFeedback] = useState({ type: '', text: '' });
 
-  // Helper: Provision University/College -> Department -> Class
-  async function provisionClassHierarchy(instName, deptName, clsName, code) {
-    const cleanInst = instName.trim();
-    const cleanDept = deptName.trim();
-    const cleanCls = clsName.trim();
-    const cleanCode = code.trim().toUpperCase();
-
-    // 1. Find or insert University/College
-    let { data: inst } = await supabase
-      .from('institutions')
-      .select('id, name')
-      .ilike('name', cleanInst)
-      .maybeSingle();
-
-    if (!inst) {
-      const { data: createdInst, error: instErr } = await supabase
-        .from('institutions')
-        .insert({ name: cleanInst })
-        .select('id, name')
-        .single();
-      if (instErr) throw instErr;
-      inst = createdInst;
-    }
-
-    // 2. Find or insert Department
-    let { data: dept } = await supabase
-      .from('departments')
-      .select('id, name')
-      .eq('institution_id', inst.id)
-      .ilike('name', cleanDept)
-      .maybeSingle();
-
-    if (!dept) {
-      const { data: createdDept, error: deptErr } = await supabase
-        .from('departments')
-        .insert({ institution_id: inst.id, name: cleanDept })
-        .select('id, name')
-        .single();
-      if (deptErr) throw deptErr;
-      dept = createdDept;
-    }
-
-    // 3. Insert Class
-    const { data: newCls, error: clsErr } = await supabase
-      .from('classes')
-      .insert({
-        department_id: dept.id,
-        name: cleanCls,
-        invite_code: cleanCode,
-      })
-      .select('id, name, invite_code')
-      .single();
-
-    if (clsErr) {
-      if (clsErr.code === '23505') {
+  // Privileged class creation and invite-code redemption happen in vetted
+  // database functions, never through client-assigned roles or open class reads.
+  async function createClassAsRep(instName, deptName, clsName, code) {
+    const { data, error } = await supabase.rpc('create_class_as_rep', {
+      p_institution_name: instName.trim(),
+      p_department_name: deptName.trim(),
+      p_class_name: clsName.trim(),
+      p_invite_code: code.trim().toUpperCase(),
+    });
+    if (error) {
+      if (error.code === '23505') {
         throw new Error('That class invite code is already taken. Pick another.');
       }
-      throw clsErr;
+      throw error;
     }
+    return data;
+  }
 
-    return { inst, dept, newCls };
+  async function requestClassMembership(code) {
+    const { data, error } = await supabase.rpc('request_class_membership', {
+      p_invite_code: code.trim().toUpperCase(),
+    });
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('You already have an active or pending request for this class.');
+      }
+      throw error;
+    }
+    return data;
   }
 
   // Load user profile & memberships
@@ -151,59 +120,77 @@ const [expiryHours, setExpiryHours] = useState(24);
       return;
     }
 
-    // Ensure profile row exists
-    let { data: prof } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (!prof) {
-      const fallbackName =
-        user.user_metadata?.full_name || user.email.split('@')[0];
-      const { data: inserted } = await supabase
+    setAuthLoading(true);
+    try {
+      const { data: existingProfile, error: profileReadError } = await supabase
         .from('profiles')
-        .insert({ id: user.id, full_name: fallbackName, email: user.email })
         .select('*')
-        .single();
-      prof = inserted;
-    }
-    setProfile(prof);
+        .eq('id', user.id)
+        .maybeSingle();
+      if (profileReadError) throw profileReadError;
 
-    // Fetch user's class memberships joined with class -> department -> institution
-    const { data: mems } = await supabase
-      .from('class_memberships')
-      .select(`
-        id,
-        role,
-        status,
-        class_id,
-        classes (
+      let prof = existingProfile;
+      if (!prof) {
+        const fallbackName =
+          user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student';
+        const { data: inserted, error: profileInsertError } = await supabase
+          .from('profiles')
+          .insert({
+            id: user.id,
+            full_name: fallbackName,
+            email: user.email || '',
+          })
+          .select('*')
+          .single();
+        if (profileInsertError) throw profileInsertError;
+        prof = inserted;
+      }
+      setProfile(prof);
+
+      const { data: mems, error: membershipError } = await supabase
+        .from('class_memberships')
+        .select(`
           id,
-          name,
-          invite_code,
-          departments (
+          role,
+          status,
+          class_id,
+          classes (
             id,
             name,
-            institutions (
+            invite_code,
+            departments (
               id,
-              name
+              name,
+              institutions (
+                id,
+                name
+              )
             )
           )
-        )
-      `)
-      .eq('user_id', user.id);
+        `)
+        .eq('user_id', user.id);
+      if (membershipError) throw membershipError;
 
-    const list = mems || [];
-    setMyMemberships(list);
+      const list = mems || [];
+      setMyMemberships(list);
 
-    const approved = list.filter((m) => m.status === 'approved');
-    if (approved.length > 0) {
-      setActiveClassId((prev) =>
-        approved.some((m) => m.class_id === prev) ? prev : approved[0].class_id
-      );
+      const approved = list.filter((m) => m.status === 'approved');
+      if (approved.length > 0) {
+        setActiveClassId((prev) =>
+          approved.some((m) => m.class_id === prev) ? prev : approved[0].class_id
+        );
+      } else {
+        setActiveClassId('');
+      }
+      setAuthFeedback({ type: '', text: '' });
+    } catch (error) {
+      setAuthFeedback({
+        type: 'error',
+        text: `Unable to load your SYNNEX account: ${error.message}`,
+      });
+    } finally {
+      setAuthLoading(false);
     }
-    setAuthLoading(false);
   }, []);
 
   useEffect(() => {
@@ -226,6 +213,7 @@ const [expiryHours, setExpiryHours] = useState(24);
   const loadClassData = useCallback(async (classId) => {
     if (!classId) return;
     setDataLoading(true);
+    setDataError('');
 
     const [annRes, discRes, repRes, dlRes, resRes, rosterRes] = await Promise.all([
       supabase
@@ -258,6 +246,14 @@ const [expiryHours, setExpiryHours] = useState(24);
         .select('id, user_id, role, status, profiles(full_name, email)')
         .eq('class_id', classId),
     ]);
+
+    const queryError = [annRes, discRes, repRes, dlRes, resRes, rosterRes]
+      .find((result) => result.error)?.error;
+    if (queryError) {
+      setDataError(queryError.message);
+      setDataLoading(false);
+      return;
+    }
 
     setAnnouncements(annRes.data || []);
 
@@ -329,6 +325,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         });
         return;
       }
+
       setAuthBusy(true);
       try {
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
@@ -339,34 +336,24 @@ const [expiryHours, setExpiryHours] = useState(24);
         if (signUpErr) throw signUpErr;
 
         const user = signUpData.user;
-        if (!user) throw new Error('Account created—check email or sign in.');
+        if (!user) throw new Error('Account created. Please check your email and sign in.');
 
-        await supabase.from('profiles').upsert({
+        if (!signUpData.session) {
+          setAuthFeedback({
+            type: 'success',
+            text: 'Account created. Verify your email, sign in, then request access using your class invite code.',
+          });
+          return;
+        }
+
+        const { error: profileError } = await supabase.from('profiles').upsert({
           id: user.id,
           full_name: fullName.trim(),
           email: email.trim(),
         });
+        if (profileError) throw profileError;
 
-        const { data: targetClass } = await supabase
-          .from('classes')
-          .select('id, name')
-          .eq('invite_code', inviteCodeInput.trim().toUpperCase())
-          .maybeSingle();
-
-        if (!targetClass) {
-          throw new Error(
-            'Account created, but no class matched that invite code. Sign in and enter a valid code.'
-          );
-        }
-
-        const { error: memErr } = await supabase.from('class_memberships').insert({
-          user_id: user.id,
-          class_id: targetClass.id,
-          role: 'Student',
-          status: 'pending',
-        });
-        if (memErr && memErr.code !== '23505') throw memErr;
-
+        await requestClassMembership(inviteCodeInput);
         await loadUserContext(user);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
@@ -393,6 +380,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         });
         return;
       }
+
       setAuthBusy(true);
       try {
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
@@ -403,38 +391,32 @@ const [expiryHours, setExpiryHours] = useState(24);
         if (signUpErr) throw signUpErr;
 
         const user = signUpData.user;
-        if (!user) throw new Error('Account created—please sign in.');
+        if (!user) throw new Error('Account created. Please check your email and sign in.');
 
-        await supabase.from('profiles').upsert({
+        if (!signUpData.session) {
+          setAuthFeedback({
+            type: 'success',
+            text: 'Account created. Verify your email, sign in, then launch your class from the waiting room.',
+          });
+          return;
+        }
+
+        const { error: profileError } = await supabase.from('profiles').upsert({
           id: user.id,
           full_name: fullName.trim(),
           email: email.trim(),
         });
+        if (profileError) throw profileError;
 
-        const { inst, dept, newCls } = await provisionClassHierarchy(
+        const createdClass = await createClassAsRep(
           instNameInput,
           deptNameInput,
           classNameInput,
           newClassCodeInput
         );
 
-        const { error: memErr } = await supabase.from('class_memberships').insert({
-          user_id: user.id,
-          class_id: newCls.id,
-          role: 'Class Representative',
-          status: 'approved',
-        });
-        if (memErr) throw memErr;
-
-        await supabase.from('announcements').insert({
-          class_id: newCls.id,
-          title: `Welcome to ${newCls.name}`,
-          body: `${inst.name} → ${dept.name} → ${newCls.name}. Share invite code ${newCls.invite_code} with your classmates.`,
-          author_name: `${fullName.trim()} (Class Representative)`,
-          tag: 'Pinned',
-        });
-
         await loadUserContext(user);
+        setActiveClassId(createdClass.class_id);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
       } finally {
@@ -615,38 +597,17 @@ const [expiryHours, setExpiryHours] = useState(24);
     async function handleWaitingJoin(e) {
       e.preventDefault();
       setAuthFeedback({ type: '', text: '' });
-      const { data: targetClass } = await supabase
-        .from('classes')
-        .select('id, name')
-        .eq('invite_code', inviteCodeInput.trim().toUpperCase())
-        .maybeSingle();
-
-      if (!targetClass) {
-        setAuthFeedback({ type: 'error', text: 'Invalid class invite code.' });
-        return;
-      }
-      const { error } = await supabase.from('class_memberships').insert({
-        user_id: session.user.id,
-        class_id: targetClass.id,
-        role: 'Student',
-        status: 'pending',
-      });
-      if (error) {
+      try {
+        const targetClass = await requestClassMembership(inviteCodeInput);
+        setInviteCodeInput('');
         setAuthFeedback({
-          type: 'error',
-          text:
-            error.code === '23505'
-              ? 'You already requested access to that class.'
-              : error.message,
+          type: 'success',
+          text: `Request sent to ${targetClass.class_name}. Refresh once your Class Rep approves.`,
         });
-        return;
+        await loadUserContext(session.user);
+      } catch (error) {
+        setAuthFeedback({ type: 'error', text: error.message });
       }
-      setInviteCodeInput('');
-      setAuthFeedback({
-        type: 'success',
-        text: `Request sent to ${targetClass.name}. Refresh once your Class Rep approves.`,
-      });
-      loadUserContext(session.user);
     }
 
     async function handleWaitingCreate(e) {
@@ -665,19 +626,14 @@ const [expiryHours, setExpiryHours] = useState(24);
         return;
       }
       try {
-        const { newCls } = await provisionClassHierarchy(
+        const createdClass = await createClassAsRep(
           instNameInput,
           deptNameInput,
           classNameInput,
           newClassCodeInput
         );
-        await supabase.from('class_memberships').insert({
-          user_id: session.user.id,
-          class_id: newCls.id,
-          role: 'Class Representative',
-          status: 'approved',
-        });
-        loadUserContext(session.user);
+        await loadUserContext(session.user);
+        setActiveClassId(createdClass.class_id);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
       }
@@ -952,6 +908,7 @@ const [expiryHours, setExpiryHours] = useState(24);
     }
 
     setUploading(true);
+    let uploadedPath = null;
     try {
       const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const storagePath = `${currentClass.id}/${Date.now()}_${safeName}`;
@@ -960,6 +917,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         .from('synnex-vault')
         .upload(storagePath, selectedFile);
       if (storageErr) throw storageErr;
+      uploadedPath = storagePath;
 
       const ext = selectedFile.name.split('.').pop()?.toUpperCase() || 'DOC';
       const { error: dbErr } = await supabase.from('resources').insert({
@@ -973,12 +931,24 @@ const [expiryHours, setExpiryHours] = useState(24);
       });
       if (dbErr) throw dbErr;
 
+      uploadedPath = null;
       setSelectedFile(null);
       setResUnit('');
       e.target.reset();
-      loadClassData(currentClass.id);
+      await loadClassData(currentClass.id);
     } catch (err) {
-      setUploadError(err.message);
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage
+          .from('synnex-vault')
+          .remove([uploadedPath]);
+        if (cleanupError) {
+          setUploadError(`${err.message}. Cleanup also failed: ${cleanupError.message}`);
+        } else {
+          setUploadError(err.message);
+        }
+      } else {
+        setUploadError(err.message);
+      }
     } finally {
       setUploading(false);
     }
@@ -1060,25 +1030,19 @@ const [expiryHours, setExpiryHours] = useState(24);
       return;
     }
     try {
-      const { newCls } = await provisionClassHierarchy(
+      const createdClass = await createClassAsRep(
         modalInst,
         modalDept,
         modalClass,
         modalCode
       );
-      await supabase.from('class_memberships').insert({
-        user_id: session.user.id,
-        class_id: newCls.id,
-        role: 'Class Representative',
-        status: 'approved',
-      });
       setModalInst('');
       setModalDept('');
       setModalClass('');
       setModalCode('');
       setShowClassModal(false);
       await loadUserContext(session.user);
-      setActiveClassId(newCls.id);
+      setActiveClassId(createdClass.class_id);
     } catch (err) {
       setModalFeedback({ type: 'error', text: err.message });
     }
@@ -1087,42 +1051,26 @@ const [expiryHours, setExpiryHours] = useState(24);
   async function handleJoinClassModal(e) {
     e.preventDefault();
     setModalFeedback({ type: '', text: '' });
-    const { data: target } = await supabase
-      .from('classes')
-      .select('id, name')
-      .eq('invite_code', modalJoinCode.trim().toUpperCase())
-      .maybeSingle();
-
-    if (!target) {
-      setModalFeedback({ type: 'error', text: 'Invalid class invite code.' });
-      return;
-    }
-    const { error } = await supabase.from('class_memberships').insert({
-      user_id: session.user.id,
-      class_id: target.id,
-      role: 'Student',
-      status: 'pending',
-    });
-    if (error) {
+    try {
+      const target = await requestClassMembership(modalJoinCode);
+      setModalJoinCode('');
       setModalFeedback({
-        type: 'error',
-        text:
-          error.code === '23505'
-            ? 'You already have an active or pending request for this class.'
-            : error.message,
+        type: 'success',
+        text: `Request sent to "${target.class_name}". It will appear in your switcher once approved.`,
       });
-      return;
+      await loadUserContext(session.user);
+    } catch (error) {
+      setModalFeedback({ type: 'error', text: error.message });
     }
-    setModalJoinCode('');
-    setModalFeedback({
-      type: 'success',
-      text: `Request sent to "${target.name}". It will appear in your switcher once approved.`,
-    });
-    loadUserContext(session.user);
   }
 
   return (
     <div className="app-shell">
+      {dataError && (
+        <div className="error-banner" role="alert" style={{ margin: '0.75rem' }}>
+          Could not load class data: {dataError}
+        </div>
+      )}
       <aside className="sidebar">
         <div className="brand-box">
           <div className="brand-title">SYNNEX</div>

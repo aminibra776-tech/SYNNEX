@@ -1,7 +1,9 @@
-﻿name: Build Synnex Android APK
+name: Build Synnex Android APK
 
 on:
   push:
+    branches: [ main ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 
@@ -25,13 +27,13 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Lint application
+        run: npm run lint
 
       - name: Build web app
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: node -e "const k=process.env.VITE_SUPABASE_PUBLISHABLE_KEY||'';console.log('KEY_CHECK:',k.length,k.slice(-8))" && npm run build
+        run: npm run build
 
       - name: Sync Capacitor Android
         run: npx cap sync android
