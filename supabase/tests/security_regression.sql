@@ -108,13 +108,13 @@ insert into public.discussion_replies(id,discussion_id,class_id,author_name,text
 values ('66666666-6666-4666-8666-666666666666',
   '55555555-5555-4555-8555-555555555555',
   '33333333-3333-4333-8333-333333333333','Spoofed Author','Test reply');
-do $
+do $body$
 begin
   if (select author_name from public.discussions where id='55555555-5555-4555-8555-555555555555') <> 'SYNNEX Test Rep'
     then raise exception 'TEST FAILED: discussion author label can be spoofed'; end if;
   if (select author_name from public.discussion_replies where id='66666666-6666-4666-8666-666666666666') <> 'SYNNEX Test Rep'
     then raise exception 'TEST FAILED: reply author label can be spoofed'; end if;
-end $;
+end $body$;
 select public.create_class_as_rep(
   'SYNNEX Security Test Institution',
   'SYNNEX Security Test Department',
