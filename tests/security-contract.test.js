@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+const privateMigration = readFileSync(
+  new URL('../supabase/migrations/20261213162000_private_authorization_and_invite_enforcement.sql', import.meta.url),
+  'utf8'
+);
+const cleanupMigration = readFileSync(
+  new URL('../supabase/migrations/20261213162100_drop_legacy_public_authorization_helpers.sql', import.meta.url),
+  'utf8'
+);
+
+test('class creation and invite redemption use database RPCs', () => {
+  assert.match(app, /rpc\(['"]create_class_as_rep['"]/);
+  assert.match(app, /rpc\(['"]request_class_membership['"]/);
+  assert.doesNotMatch(app, /\.eq\(['"]invite_code['"]/);
+  assert.doesNotMatch(app, /provisionClassHierarchy/);
+});
+
+test('public RPC wrappers execute as invokers', () => {
+  assert.match(privateMigration, /function public\.request_class_membership[\s\S]*?security invoker/i);
+  assert.match(privateMigration, /function public\.create_class_as_rep[\s\S]*?security invoker/i);
+});
+
+test('authorization helpers are isolated in the private schema', () => {
+  assert.match(privateMigration, /create schema if not exists private/i);
+  assert.match(privateMigration, /function private\.is_approved_member[\s\S]*?security definer/i);
+  assert.match(privateMigration, /revoke all on schema private from public, anon/i);
+  assert.match(cleanupMigration, /drop function if exists public\.is_approved_member/i);
+});
+
+test('membership inserts cannot bypass invite-code redemption', () => {
+  assert.match(privateMigration, /No direct INSERT policy/i);
+  assert.match(privateMigration, /drop policy if exists "Students request their own membership"/i);
+});
+
+test('announcement view rows are scoped to the viewer and approved class membership', () => {
+  assert.match(privateMigration, /Users can view permitted announcement_views/i);
+  assert.match(privateMigration, /user_id=\(select auth\.uid\(\)\)/i);
+});
+
+test('client clears stale data and reports storage cleanup failures', () => {
+  assert.match(app, /setDataError\(queryError\.message\)/);
+  assert.match(app, /unused storage can be recovered/);
+  assert.match(app, /setActiveClassId\(''\);[\s\S]*?setAnnouncements\(\[\]\)/);
+});
