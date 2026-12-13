@@ -908,6 +908,7 @@ const [expiryHours, setExpiryHours] = useState(24);
     }
 
     setUploading(true);
+    let uploadedPath = null;
     try {
       const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const storagePath = `${currentClass.id}/${Date.now()}_${safeName}`;
@@ -916,6 +917,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         .from('synnex-vault')
         .upload(storagePath, selectedFile);
       if (storageErr) throw storageErr;
+      uploadedPath = storagePath;
 
       const ext = selectedFile.name.split('.').pop()?.toUpperCase() || 'DOC';
       const { error: dbErr } = await supabase.from('resources').insert({
@@ -929,12 +931,24 @@ const [expiryHours, setExpiryHours] = useState(24);
       });
       if (dbErr) throw dbErr;
 
+      uploadedPath = null;
       setSelectedFile(null);
       setResUnit('');
       e.target.reset();
-      loadClassData(currentClass.id);
+      await loadClassData(currentClass.id);
     } catch (err) {
-      setUploadError(err.message);
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage
+          .from('synnex-vault')
+          .remove([uploadedPath]);
+        if (cleanupError) {
+          setUploadError(`${err.message}. Cleanup also failed: ${cleanupError.message}`);
+        } else {
+          setUploadError(err.message);
+        }
+      } else {
+        setUploadError(err.message);
+      }
     } finally {
       setUploading(false);
     }
@@ -1052,6 +1066,11 @@ const [expiryHours, setExpiryHours] = useState(24);
 
   return (
     <div className="app-shell">
+      {dataError && (
+        <div className="error-banner" role="alert" style={{ margin: '0.75rem' }}>
+          Could not load class data: {dataError}
+        </div>
+      )}
       <aside className="sidebar">
         <div className="brand-box">
           <div className="brand-title">SYNNEX</div>
