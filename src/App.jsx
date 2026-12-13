@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from './supabaseClient';
 import './App.css';
-
+import UrgentBroadcastBanner from './components/UrgentBroadcastBanner';
 const NAV_ITEMS = [
   { id: 'announcements', label: 'Announcements' },
   { id: 'discussions', label: 'Class Discussions' },
@@ -53,7 +53,8 @@ export default function App() {
   // Module Form Inputs
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
-
+const [isUrgent, setIsUrgent] = useState(false);
+const [expiryHours, setExpiryHours] = useState(24);
   const [discUnit, setDiscUnit] = useState('');
   const [discQuestion, setDiscQuestion] = useState('');
   const [replyDrafts, setReplyDrafts] = useState({});
@@ -819,14 +820,15 @@ export default function App() {
       title: annTitle.trim(),
       body: annBody.trim(),
       author_name: `${profile.full_name} (${role})`,
-      tag: 'Official',
+      tag: 'Official',is_urgent: ['Founder', 'Class Representative', 'Assistant Class Representative'].includes(role) ? isUrgent : false,
+      expires_at: ['Founder', 'Class Representative', 'Assistant Class Representative'].includes(role) && isUrgent ? new Date(Date.now() + expiryHours * 60 * 60 * 1000).toISOString() : null,
     });
     if (error) {
       alert('Could not post announcement: ' + error.message);
       return;
     }
     setAnnTitle('');
-    setAnnBody('');
+    setAnnBody('');setIsUrgent(false);
     loadClassData(currentClass.id);
   }
 
@@ -1218,7 +1220,12 @@ export default function App() {
               Syncing class data...
             </p>
           )}
-
+<UrgentBroadcastBanner
+            classId={currentClass?.id}
+            classNameLabel={currentClass?.name}
+            currentUserId={profile?.id}
+            userRole={role}
+          />
           {/* ANNOUNCEMENTS */}
           {activeTab === 'announcements' && (
             <section>
@@ -1244,7 +1251,28 @@ export default function App() {
                     placeholder="Write clear details for your class..."
                     value={annBody}
                     onChange={(e) => setAnnBody(e.target.value)}
-                  />
+                  /><div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.35)', background: 'rgba(245, 158, 11, 0.08)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#fcd34d', cursor: 'pointer', fontWeight: 500 }}>
+              <input
+                type="checkbox"
+                checked={isUrgent}
+                onChange={(e) => setIsUrgent(e.target.checked)}
+              />
+              Pin as Urgent Broadcast (Live Seen Counter)
+            </label>
+
+            {isUrgent && (
+              <select
+                value={expiryHours}
+                onChange={(e) => setExpiryHours(Number(e.target.value))}
+                style={{ padding: '4px 8px', borderRadius: '6px', background: '#0f172a', color: '#e2e8f0', border: '1px solid #334155', fontSize: '0.8rem' }}
+              >
+                <option value={6}>Auto-unpin in 6h</option>
+                <option value={24}>Auto-unpin in 24h</option>
+                <option value={48}>Auto-unpin in 48h</option>
+              </select>
+            )}
+          </div>
                   <div>
                     <button type="submit" className="btn-primary">
                       Publish to Class

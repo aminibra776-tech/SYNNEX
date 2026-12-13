@@ -23,7 +23,6 @@ export default function UrgentBroadcastBanner({
 
     const nowIso = new Date().toISOString();
 
-    // 1. Fetch the latest active urgent announcement for this class
     const { data: alerts, error: alertError } = await supabase
       .from('announcements')
       .select('id, title, body, author_name, created_at, expires_at')
@@ -41,7 +40,6 @@ export default function UrgentBroadcastBanner({
     const activeAlert = alerts[0];
     setUrgentAlert(activeAlert);
 
-    // 2. Fetch approved class count, seen count, and current user's receipt
     const [membersRes, viewsRes, myViewRes] = await Promise.all([
       supabase
         .from('class_memberships')
@@ -69,7 +67,6 @@ export default function UrgentBroadcastBanner({
     fetchUrgentData();
   }, [fetchUrgentData]);
 
-  // 3. Subscribe to live read receipts and unpin updates
   useEffect(() => {
     if (!urgentAlert?.id) return;
 
@@ -110,7 +107,6 @@ export default function UrgentBroadcastBanner({
     };
   }, [urgentAlert?.id, currentUserId]);
 
-  // 4. Mark as Seen handler
   const handleMarkAsSeen = async () => {
     if (!urgentAlert || hasSeen || submittingSeen) return;
 
@@ -133,7 +129,6 @@ export default function UrgentBroadcastBanner({
     setSubmittingSeen(false);
   };
 
-  // 5. 1-Tap WhatsApp Share + Clipboard Copy
   const handleWhatsAppShare = async () => {
     if (!urgentAlert) return;
 
@@ -155,14 +150,13 @@ export default function UrgentBroadcastBanner({
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Clipboard blocked in some WebViews; WhatsApp link still opens below
+      // Clipboard blocked in some WebViews; WhatsApp still opens below
     }
 
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(formattedText)}`;
     window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
-  // 6. Rep action: unpin urgent broadcast
   const handleUnpin = async () => {
     if (!urgentAlert || !isRep) return;
 
@@ -182,15 +176,55 @@ export default function UrgentBroadcastBanner({
     totalMembers > 0 ? Math.min(100, Math.round((seenCount / totalMembers) * 100)) : 0;
 
   return (
-    <div className="mb-5 rounded-xl border border-amber-500/50 bg-slate-950/90 p-4 shadow-[0_0_25px_rgba(245,158,11,0.15)]">
+    <div
+      style={{
+        marginBottom: '20px',
+        borderRadius: '14px',
+        border: '1px solid rgba(245, 158, 11, 0.55)',
+        background: 'rgba(15, 23, 42, 0.94)',
+        padding: '16px 18px',
+        boxShadow: '0 0 24px rgba(245, 158, 11, 0.14)',
+      }}
+    >
       {/* Top Badge Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              borderRadius: '999px',
+              border: '1px solid rgba(251, 191, 36, 0.45)',
+              background: 'rgba(245, 158, 11, 0.15)',
+              padding: '3px 10px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              color: '#fcd34d',
+              textTransform: 'uppercase',
+            }}
+          >
+            <span
+              style={{
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                backgroundColor: '#fbbf24',
+                boxShadow: '0 0 8px #fbbf24',
+              }}
+            />
             Urgent Broadcast
           </span>
-          <span className="text-xs text-slate-400">
+          <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
             {new Date(urgentAlert.created_at).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -202,7 +236,16 @@ export default function UrgentBroadcastBanner({
           <button
             type="button"
             onClick={handleUnpin}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-rose-500/50 hover:text-rose-300"
+            style={{
+              borderRadius: '8px',
+              border: '1px solid #334155',
+              background: '#0f172a',
+              padding: '4px 10px',
+              fontSize: '0.75rem',
+              fontWeight: 500,
+              color: '#cbd5e1',
+              cursor: 'pointer',
+            }}
           >
             Unpin Alert
           </button>
@@ -210,23 +253,48 @@ export default function UrgentBroadcastBanner({
       </div>
 
       {/* Title & Body */}
-      <h3 className="mt-2.5 text-base font-bold text-white">{urgentAlert.title}</h3>
-      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+      <h3
+        style={{
+          margin: '10px 0 4px 0',
+          fontSize: '1.05rem',
+          fontWeight: 700,
+          color: '#ffffff',
+        }}
+      >
+        {urgentAlert.title}
+      </h3>
+      <p
+        style={{
+          margin: 0,
+          whiteSpace: 'pre-line',
+          fontSize: '0.88rem',
+          lineHeight: 1.55,
+          color: '#cbd5e1',
+        }}
+      >
         {urgentAlert.body}
       </p>
 
       {/* Live Reach Progress Bar */}
-      <div className="mt-4">
-        <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-300">
+      <div style={{ marginTop: '14px' }}>
+        <div
+          style={{
+            marginBottom: '6px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '0.76rem',
+          }}
+        >
+          <span style={{ fontWeight: 500, color: '#cbd5e1' }}>
             Live Reach:{' '}
-            <strong className="text-cyan-400">
+            <strong style={{ color: '#22d3ee' }}>
               {seenCount} / {totalMembers || seenCount}
             </strong>{' '}
             students confirmed ({reachPercent}%)
           </span>
           {urgentAlert.expires_at && (
-            <span className="text-slate-400">
+            <span style={{ color: '#94a3b8' }}>
               Expires{' '}
               {new Date(urgentAlert.expires_at).toLocaleTimeString([], {
                 hour: '2-digit',
@@ -235,25 +303,55 @@ export default function UrgentBroadcastBanner({
             </span>
           )}
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+        <div
+          style={{
+            height: '6px',
+            width: '100%',
+            overflow: 'hidden',
+            borderRadius: '999px',
+            backgroundColor: '#1e293b',
+          }}
+        >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300"
-            style={{ width: `${reachPercent}%` }}
+            style={{
+              height: '100%',
+              width: `${reachPercent}%`,
+              borderRadius: '999px',
+              background: 'linear-gradient(90deg, #fbbf24 0%, #22d3ee 100%)',
+              transition: 'width 0.3s ease',
+            }}
           />
         </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="mt-4 flex flex-wrap items-center gap-2.5">
+      <div
+        style={{
+          marginTop: '14px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '10px',
+        }}
+      >
         <button
           type="button"
           onClick={handleMarkAsSeen}
           disabled={hasSeen || submittingSeen}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            hasSeen
-              ? 'cursor-default border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-              : 'bg-cyan-500 text-slate-950 shadow-[0_0_15px_rgba(6,182,212,0.35)] hover:bg-cyan-400'
-          }`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            borderRadius: '8px',
+            padding: '8px 14px',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            cursor: hasSeen ? 'default' : 'pointer',
+            border: hasSeen ? '1px solid rgba(16, 185, 129, 0.45)' : 'none',
+            background: hasSeen ? 'rgba(16, 185, 129, 0.16)' : '#06b6d4',
+            color: hasSeen ? '#6ee7b7' : '#020617',
+            boxShadow: hasSeen ? 'none' : '0 0 14px rgba(6, 182, 212, 0.35)',
+          }}
         >
           {hasSeen ? '✓ Seen Confirmed' : 'Mark as Seen'}
         </button>
@@ -261,9 +359,21 @@ export default function UrgentBroadcastBanner({
         <button
           type="button"
           onClick={handleWhatsAppShare}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-600/30"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            borderRadius: '8px',
+            border: '1px solid rgba(16, 185, 129, 0.45)',
+            background: 'rgba(5, 150, 105, 0.18)',
+            padding: '8px 14px',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            color: '#6ee7b7',
+            cursor: 'pointer',
+          }}
         >
-          <span>{copied ? 'Copied & Opening WhatsApp...' : 'Share to WhatsApp'}</span>
+          {copied ? 'Copied & Opening WhatsApp...' : 'Share to WhatsApp'}
         </button>
       </div>
     </div>
