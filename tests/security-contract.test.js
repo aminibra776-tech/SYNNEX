@@ -64,3 +64,14 @@ test('Android release signing reads credentials from environment only', () => {
   assert.match(androidGradle, /versionCode 2/);
   assert.match(androidGradle, /versionName "1.1"/);
 });
+
+test('server-side author triggers prevent client-supplied author spoofing', () => {
+  const authorMigration = readFileSync(
+    new URL('../supabase/migrations/20261213141322_server_verified_content_authors.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(authorMigration, /create trigger sync_announcement_author_name/i);
+  assert.match(authorMigration, /create trigger sync_discussion_author_name/i);
+  assert.match(authorMigration, /create trigger sync_discussion_reply_author_name/i);
+  assert.match(authorMigration, /new\.uploaded_by:=actor_name/i);
+});
