@@ -49,6 +49,7 @@ export default function App() {
   const [resources, setResources] = useState([]);
   const [classRoster, setClassRoster] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
 
   // Module Form Inputs
   const [annTitle, setAnnTitle] = useState('');
@@ -119,59 +120,77 @@ const [expiryHours, setExpiryHours] = useState(24);
       return;
     }
 
-    // Ensure profile row exists
-    let { data: prof } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (!prof) {
-      const fallbackName =
-        user.user_metadata?.full_name || user.email.split('@')[0];
-      const { data: inserted } = await supabase
+    setAuthLoading(true);
+    try {
+      const { data: existingProfile, error: profileReadError } = await supabase
         .from('profiles')
-        .insert({ id: user.id, full_name: fallbackName, email: user.email })
         .select('*')
-        .single();
-      prof = inserted;
-    }
-    setProfile(prof);
+        .eq('id', user.id)
+        .maybeSingle();
+      if (profileReadError) throw profileReadError;
 
-    // Fetch user's class memberships joined with class -> department -> institution
-    const { data: mems } = await supabase
-      .from('class_memberships')
-      .select(`
-        id,
-        role,
-        status,
-        class_id,
-        classes (
+      let prof = existingProfile;
+      if (!prof) {
+        const fallbackName =
+          user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student';
+        const { data: inserted, error: profileInsertError } = await supabase
+          .from('profiles')
+          .insert({
+            id: user.id,
+            full_name: fallbackName,
+            email: user.email || '',
+          })
+          .select('*')
+          .single();
+        if (profileInsertError) throw profileInsertError;
+        prof = inserted;
+      }
+      setProfile(prof);
+
+      const { data: mems, error: membershipError } = await supabase
+        .from('class_memberships')
+        .select(`
           id,
-          name,
-          invite_code,
-          departments (
+          role,
+          status,
+          class_id,
+          classes (
             id,
             name,
-            institutions (
+            invite_code,
+            departments (
               id,
-              name
+              name,
+              institutions (
+                id,
+                name
+              )
             )
           )
-        )
-      `)
-      .eq('user_id', user.id);
+        `)
+        .eq('user_id', user.id);
+      if (membershipError) throw membershipError;
 
-    const list = mems || [];
-    setMyMemberships(list);
+      const list = mems || [];
+      setMyMemberships(list);
 
-    const approved = list.filter((m) => m.status === 'approved');
-    if (approved.length > 0) {
-      setActiveClassId((prev) =>
-        approved.some((m) => m.class_id === prev) ? prev : approved[0].class_id
-      );
+      const approved = list.filter((m) => m.status === 'approved');
+      if (approved.length > 0) {
+        setActiveClassId((prev) =>
+          approved.some((m) => m.class_id === prev) ? prev : approved[0].class_id
+        );
+      } else {
+        setActiveClassId('');
+      }
+      setAuthFeedback({ type: '', text: '' });
+    } catch (error) {
+      setAuthFeedback({
+        type: 'error',
+        text: `Unable to load your SYNNEX account: ${error.message}`,
+      });
+    } finally {
+      setAuthLoading(false);
     }
-    setAuthLoading(false);
   }, []);
 
   useEffect(() => {
@@ -194,6 +213,7 @@ const [expiryHours, setExpiryHours] = useState(24);
   const loadClassData = useCallback(async (classId) => {
     if (!classId) return;
     setDataLoading(true);
+    setDataError('');
 
     const [annRes, discRes, repRes, dlRes, resRes, rosterRes] = await Promise.all([
       supabase
@@ -226,6 +246,14 @@ const [expiryHours, setExpiryHours] = useState(24);
         .select('id, user_id, role, status, profiles(full_name, email)')
         .eq('class_id', classId),
     ]);
+
+    const queryError = [annRes, discRes, repRes, dlRes, resRes, rosterRes]
+      .find((result) => result.error)?.error;
+    if (queryError) {
+      setDataError(queryError.message);
+      setDataLoading(false);
+      return;
+    }
 
     setAnnouncements(annRes.data || []);
 
