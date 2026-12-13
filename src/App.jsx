@@ -79,67 +79,35 @@ const [expiryHours, setExpiryHours] = useState(24);
   const [modalJoinCode, setModalJoinCode] = useState('');
   const [modalFeedback, setModalFeedback] = useState({ type: '', text: '' });
 
-  // Helper: Provision University/College -> Department -> Class
-  async function provisionClassHierarchy(instName, deptName, clsName, code) {
-    const cleanInst = instName.trim();
-    const cleanDept = deptName.trim();
-    const cleanCls = clsName.trim();
-    const cleanCode = code.trim().toUpperCase();
-
-    // 1. Find or insert University/College
-    let { data: inst } = await supabase
-      .from('institutions')
-      .select('id, name')
-      .ilike('name', cleanInst)
-      .maybeSingle();
-
-    if (!inst) {
-      const { data: createdInst, error: instErr } = await supabase
-        .from('institutions')
-        .insert({ name: cleanInst })
-        .select('id, name')
-        .single();
-      if (instErr) throw instErr;
-      inst = createdInst;
-    }
-
-    // 2. Find or insert Department
-    let { data: dept } = await supabase
-      .from('departments')
-      .select('id, name')
-      .eq('institution_id', inst.id)
-      .ilike('name', cleanDept)
-      .maybeSingle();
-
-    if (!dept) {
-      const { data: createdDept, error: deptErr } = await supabase
-        .from('departments')
-        .insert({ institution_id: inst.id, name: cleanDept })
-        .select('id, name')
-        .single();
-      if (deptErr) throw deptErr;
-      dept = createdDept;
-    }
-
-    // 3. Insert Class
-    const { data: newCls, error: clsErr } = await supabase
-      .from('classes')
-      .insert({
-        department_id: dept.id,
-        name: cleanCls,
-        invite_code: cleanCode,
-      })
-      .select('id, name, invite_code')
-      .single();
-
-    if (clsErr) {
-      if (clsErr.code === '23505') {
+  // Privileged class creation and invite-code redemption happen in vetted
+  // database functions, never through client-assigned roles or open class reads.
+  async function createClassAsRep(instName, deptName, clsName, code) {
+    const { data, error } = await supabase.rpc('create_class_as_rep', {
+      p_institution_name: instName.trim(),
+      p_department_name: deptName.trim(),
+      p_class_name: clsName.trim(),
+      p_invite_code: code.trim().toUpperCase(),
+    });
+    if (error) {
+      if (error.code === '23505') {
         throw new Error('That class invite code is already taken. Pick another.');
       }
-      throw clsErr;
+      throw error;
     }
+    return data;
+  }
 
-    return { inst, dept, newCls };
+  async function requestClassMembership(code) {
+    const { data, error } = await supabase.rpc('request_class_membership', {
+      p_invite_code: code.trim().toUpperCase(),
+    });
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('You already have an active or pending request for this class.');
+      }
+      throw error;
+    }
+    return data;
   }
 
   // Load user profile & memberships
