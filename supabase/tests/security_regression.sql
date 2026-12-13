@@ -24,9 +24,13 @@ where i.name='SYNNEX Security Test Institution';
 insert into public.class_memberships(user_id,class_id,role,status)
 values ('11111111-1111-4111-8111-111111111111',
   '33333333-3333-4333-8333-333333333333','Class Representative','approved');
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 insert into public.announcements(id,class_id,title,body,author_name)
 values ('44444444-4444-4444-8444-444444444444',
   '33333333-3333-4333-8333-333333333333','Test announcement','Security test','Test Rep');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
@@ -97,6 +101,20 @@ begin
     and class_id='33333333-3333-4333-8333-333333333333';
 end $$;
 
+insert into public.discussions(id,class_id,unit,question,author_name)
+values ('55555555-5555-4555-8555-555555555555',
+  '33333333-3333-4333-8333-333333333333','Test Unit','Test question','Spoofed Author');
+insert into public.discussion_replies(id,discussion_id,class_id,author_name,text)
+values ('66666666-6666-4666-8666-666666666666',
+  '55555555-5555-4555-8555-555555555555',
+  '33333333-3333-4333-8333-333333333333','Spoofed Author','Test reply');
+do $
+begin
+  if (select author_name from public.discussions where id='55555555-5555-4555-8555-555555555555') <> 'SYNNEX Test Rep'
+    then raise exception 'TEST FAILED: discussion author label can be spoofed'; end if;
+  if (select author_name from public.discussion_replies where id='66666666-6666-4666-8666-666666666666') <> 'SYNNEX Test Rep'
+    then raise exception 'TEST FAILED: reply author label can be spoofed'; end if;
+end $;
 select public.create_class_as_rep(
   'SYNNEX Security Test Institution',
   'SYNNEX Security Test Department',
