@@ -31,7 +31,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: npm run build
+        run: node -e "const k=process.env.VITE_SUPABASE_PUBLISHABLE_KEY||'';console.log('KEY_CHECK:',k.length,k.slice(-8))" && npm run build
 
       - name: Sync Capacitor Android
         run: npx cap sync android
@@ -46,5 +46,5 @@ jobs:
       - name: Upload Synnex APK
         uses: actions/upload-artifact@v4
         with:
-          name: Synnex-Android-APK
+          name: Synnex-APK-Verified
           path: android/app/build/outputs/apk/debug/app-debug.apk
