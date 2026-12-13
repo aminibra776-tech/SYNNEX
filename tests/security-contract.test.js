@@ -61,6 +61,7 @@ test('Android release signing reads credentials from environment only', () => {
   assert.match(androidGradle, /ANDROID_KEYSTORE_PASSWORD/);
   assert.match(androidGradle, /ANDROID_KEY_ALIAS/);
   assert.match(androidGradle, /ANDROID_KEY_PASSWORD/);
+  assert.match(androidGradle, /targetSdkVersion rootProject\.ext\.targetSdkVersion/);
   assert.match(androidGradle, /versionCode 2/);
   assert.match(androidGradle, /versionName "1.1"/);
 });
