@@ -67,7 +67,7 @@ keytool -genkeypair -v -keystore synnex-release.jks -alias synnex-release -keyal
 base64 -w 0 synnex-release.jks
 ```
 
-Add the four values under **GitHub → Settings → Secrets and variables → Actions**. Then run the release workflow manually or push a version tag such as `v1.1.0`. It builds a signed APK and Android App Bundle (AAB), verifies the APK signature and uploads both as workflow artifacts.
+Add the four values under **GitHub → Settings → Secrets and variables → Actions**. Then run the release workflow manually from GitHub Actions. It builds a signed APK and Android App Bundle (AAB), verifies the APK signature and uploads both as workflow artifacts.
 
 ## Security notes
 
