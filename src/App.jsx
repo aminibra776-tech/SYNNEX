@@ -325,6 +325,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         });
         return;
       }
+
       setAuthBusy(true);
       try {
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
@@ -335,34 +336,24 @@ const [expiryHours, setExpiryHours] = useState(24);
         if (signUpErr) throw signUpErr;
 
         const user = signUpData.user;
-        if (!user) throw new Error('Account created—check email or sign in.');
+        if (!user) throw new Error('Account created. Please check your email and sign in.');
 
-        await supabase.from('profiles').upsert({
+        if (!signUpData.session) {
+          setAuthFeedback({
+            type: 'success',
+            text: 'Account created. Verify your email, sign in, then request access using your class invite code.',
+          });
+          return;
+        }
+
+        const { error: profileError } = await supabase.from('profiles').upsert({
           id: user.id,
           full_name: fullName.trim(),
           email: email.trim(),
         });
+        if (profileError) throw profileError;
 
-        const { data: targetClass } = await supabase
-          .from('classes')
-          .select('id, name')
-          .eq('invite_code', inviteCodeInput.trim().toUpperCase())
-          .maybeSingle();
-
-        if (!targetClass) {
-          throw new Error(
-            'Account created, but no class matched that invite code. Sign in and enter a valid code.'
-          );
-        }
-
-        const { error: memErr } = await supabase.from('class_memberships').insert({
-          user_id: user.id,
-          class_id: targetClass.id,
-          role: 'Student',
-          status: 'pending',
-        });
-        if (memErr && memErr.code !== '23505') throw memErr;
-
+        await requestClassMembership(inviteCodeInput);
         await loadUserContext(user);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
@@ -389,6 +380,7 @@ const [expiryHours, setExpiryHours] = useState(24);
         });
         return;
       }
+
       setAuthBusy(true);
       try {
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
@@ -399,38 +391,32 @@ const [expiryHours, setExpiryHours] = useState(24);
         if (signUpErr) throw signUpErr;
 
         const user = signUpData.user;
-        if (!user) throw new Error('Account created—please sign in.');
+        if (!user) throw new Error('Account created. Please check your email and sign in.');
 
-        await supabase.from('profiles').upsert({
+        if (!signUpData.session) {
+          setAuthFeedback({
+            type: 'success',
+            text: 'Account created. Verify your email, sign in, then launch your class from the waiting room.',
+          });
+          return;
+        }
+
+        const { error: profileError } = await supabase.from('profiles').upsert({
           id: user.id,
           full_name: fullName.trim(),
           email: email.trim(),
         });
+        if (profileError) throw profileError;
 
-        const { inst, dept, newCls } = await provisionClassHierarchy(
+        const createdClass = await createClassAsRep(
           instNameInput,
           deptNameInput,
           classNameInput,
           newClassCodeInput
         );
 
-        const { error: memErr } = await supabase.from('class_memberships').insert({
-          user_id: user.id,
-          class_id: newCls.id,
-          role: 'Class Representative',
-          status: 'approved',
-        });
-        if (memErr) throw memErr;
-
-        await supabase.from('announcements').insert({
-          class_id: newCls.id,
-          title: `Welcome to ${newCls.name}`,
-          body: `${inst.name} → ${dept.name} → ${newCls.name}. Share invite code ${newCls.invite_code} with your classmates.`,
-          author_name: `${fullName.trim()} (Class Representative)`,
-          tag: 'Pinned',
-        });
-
         await loadUserContext(user);
+        setActiveClassId(createdClass.class_id);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
       } finally {
@@ -611,38 +597,17 @@ const [expiryHours, setExpiryHours] = useState(24);
     async function handleWaitingJoin(e) {
       e.preventDefault();
       setAuthFeedback({ type: '', text: '' });
-      const { data: targetClass } = await supabase
-        .from('classes')
-        .select('id, name')
-        .eq('invite_code', inviteCodeInput.trim().toUpperCase())
-        .maybeSingle();
-
-      if (!targetClass) {
-        setAuthFeedback({ type: 'error', text: 'Invalid class invite code.' });
-        return;
-      }
-      const { error } = await supabase.from('class_memberships').insert({
-        user_id: session.user.id,
-        class_id: targetClass.id,
-        role: 'Student',
-        status: 'pending',
-      });
-      if (error) {
+      try {
+        const targetClass = await requestClassMembership(inviteCodeInput);
+        setInviteCodeInput('');
         setAuthFeedback({
-          type: 'error',
-          text:
-            error.code === '23505'
-              ? 'You already requested access to that class.'
-              : error.message,
+          type: 'success',
+          text: `Request sent to ${targetClass.class_name}. Refresh once your Class Rep approves.`,
         });
-        return;
+        await loadUserContext(session.user);
+      } catch (error) {
+        setAuthFeedback({ type: 'error', text: error.message });
       }
-      setInviteCodeInput('');
-      setAuthFeedback({
-        type: 'success',
-        text: `Request sent to ${targetClass.name}. Refresh once your Class Rep approves.`,
-      });
-      loadUserContext(session.user);
     }
 
     async function handleWaitingCreate(e) {
@@ -661,19 +626,14 @@ const [expiryHours, setExpiryHours] = useState(24);
         return;
       }
       try {
-        const { newCls } = await provisionClassHierarchy(
+        const createdClass = await createClassAsRep(
           instNameInput,
           deptNameInput,
           classNameInput,
           newClassCodeInput
         );
-        await supabase.from('class_memberships').insert({
-          user_id: session.user.id,
-          class_id: newCls.id,
-          role: 'Class Representative',
-          status: 'approved',
-        });
-        loadUserContext(session.user);
+        await loadUserContext(session.user);
+        setActiveClassId(createdClass.class_id);
       } catch (err) {
         setAuthFeedback({ type: 'error', text: err.message });
       }
@@ -1056,25 +1016,19 @@ const [expiryHours, setExpiryHours] = useState(24);
       return;
     }
     try {
-      const { newCls } = await provisionClassHierarchy(
+      const createdClass = await createClassAsRep(
         modalInst,
         modalDept,
         modalClass,
         modalCode
       );
-      await supabase.from('class_memberships').insert({
-        user_id: session.user.id,
-        class_id: newCls.id,
-        role: 'Class Representative',
-        status: 'approved',
-      });
       setModalInst('');
       setModalDept('');
       setModalClass('');
       setModalCode('');
       setShowClassModal(false);
       await loadUserContext(session.user);
-      setActiveClassId(newCls.id);
+      setActiveClassId(createdClass.class_id);
     } catch (err) {
       setModalFeedback({ type: 'error', text: err.message });
     }
@@ -1083,38 +1037,17 @@ const [expiryHours, setExpiryHours] = useState(24);
   async function handleJoinClassModal(e) {
     e.preventDefault();
     setModalFeedback({ type: '', text: '' });
-    const { data: target } = await supabase
-      .from('classes')
-      .select('id, name')
-      .eq('invite_code', modalJoinCode.trim().toUpperCase())
-      .maybeSingle();
-
-    if (!target) {
-      setModalFeedback({ type: 'error', text: 'Invalid class invite code.' });
-      return;
-    }
-    const { error } = await supabase.from('class_memberships').insert({
-      user_id: session.user.id,
-      class_id: target.id,
-      role: 'Student',
-      status: 'pending',
-    });
-    if (error) {
+    try {
+      const target = await requestClassMembership(modalJoinCode);
+      setModalJoinCode('');
       setModalFeedback({
-        type: 'error',
-        text:
-          error.code === '23505'
-            ? 'You already have an active or pending request for this class.'
-            : error.message,
+        type: 'success',
+        text: `Request sent to "${target.class_name}". It will appear in your switcher once approved.`,
       });
-      return;
+      await loadUserContext(session.user);
+    } catch (error) {
+      setModalFeedback({ type: 'error', text: error.message });
     }
-    setModalJoinCode('');
-    setModalFeedback({
-      type: 'success',
-      text: `Request sent to "${target.name}". It will appear in your switcher once approved.`,
-    });
-    loadUserContext(session.user);
   }
 
   return (
