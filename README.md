@@ -68,6 +68,12 @@ keytool -genkeypair -v -keystore synnex-release.jks -alias synnex-release -keyal
 base64 -w 0 synnex-release.jks
 ```
 
+On Windows PowerShell, use the same `keytool` command, then copy the Base64 value to the clipboard:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("synnex-release.jks")) | Set-Clipboard
+```
+
 Add the four values under **GitHub → Settings → Secrets and variables → Actions**. Then run the release workflow manually from GitHub Actions. It builds a signed APK and Android App Bundle (AAB), verifies the APK signature and uploads both as workflow artifacts.
 
 ## Security notes
