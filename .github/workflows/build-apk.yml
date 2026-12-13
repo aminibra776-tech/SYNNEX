@@ -64,3 +64,33 @@ jobs:
         with:
           name: Synnex-APK-Verified
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Generate temporary release signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/synnex-ci.keystore"
+          KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias synnex-ci -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=SYNNEX Continuous Integration"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=synnex-ci"
+            echo "ANDROID_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Smoke-test signed release APK and AAB
+        working-directory: android
+        run: ./gradlew assembleRelease bundleRelease
+
+      - name: Verify smoke-test release signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
