@@ -116,6 +116,14 @@ const [expiryHours, setExpiryHours] = useState(24);
     if (!user) {
       setProfile(null);
       setMyMemberships([]);
+      setActiveClassId('');
+      setAnnouncements([]);
+      setDiscussions([]);
+      setDeadlines([]);
+      setResources([]);
+      setClassRoster([]);
+      setDataError('');
+      setDataLoading(false);
       setAuthLoading(false);
       return;
     }
@@ -184,6 +192,14 @@ const [expiryHours, setExpiryHours] = useState(24);
       }
       setAuthFeedback({ type: '', text: '' });
     } catch (error) {
+      setProfile(null);
+      setMyMemberships([]);
+      setActiveClassId('');
+      setAnnouncements([]);
+      setDiscussions([]);
+      setDeadlines([]);
+      setResources([]);
+      setClassRoster([]);
       setAuthFeedback({
         type: 'error',
         text: `Unable to load your SYNNEX account: ${error.message}`,
@@ -211,7 +227,16 @@ const [expiryHours, setExpiryHours] = useState(24);
 
   // Load isolated class data whenever activeClassId changes
   const loadClassData = useCallback(async (classId) => {
-    if (!classId) return;
+    if (!classId) {
+      setAnnouncements([]);
+      setDiscussions([]);
+      setDeadlines([]);
+      setResources([]);
+      setClassRoster([]);
+      setDataError('');
+      setDataLoading(false);
+      return;
+    }
     setDataLoading(true);
     setDataError('');
 
@@ -250,6 +275,11 @@ const [expiryHours, setExpiryHours] = useState(24);
     const queryError = [annRes, discRes, repRes, dlRes, resRes, rosterRes]
       .find((result) => result.error)?.error;
     if (queryError) {
+      setAnnouncements([]);
+      setDiscussions([]);
+      setDeadlines([]);
+      setResources([]);
+      setClassRoster([]);
       setDataError(queryError.message);
       setDataLoading(false);
       return;
@@ -974,8 +1004,17 @@ const [expiryHours, setExpiryHours] = useState(24);
       alert('Could not delete file: ' + error.message);
       return;
     }
-    await supabase.storage.from('synnex-vault').remove([resItem.file_path]);
-    loadClassData(currentClass.id);
+    const { error: storageError } = await supabase.storage
+      .from('synnex-vault')
+      .remove([resItem.file_path]);
+    if (storageError) {
+      alert(
+        'The resource record was removed, but its stored file could not be cleaned up. ' +
+        'Please contact your class representative so the unused storage can be recovered. ' +
+        storageError.message
+      );
+    }
+    await loadClassData(currentClass.id);
   }
 
   async function handleApproveMember(membershipId) {
