@@ -1,0 +1,10 @@
+begin;
+drop function if exists public.can_read_profile(uuid);
+drop function if exists public.can_upload_class_file(uuid,bigint);
+drop function if exists public.is_approved_member(uuid);
+drop function if exists public.is_class_member(uuid);
+drop function if exists public.is_class_moderator(uuid);
+drop function if exists public.is_primary_class_rep(uuid);
+drop function if exists public.guard_class_membership_updates();
+drop function if exists public.sync_resource_file_size();
+commit;
