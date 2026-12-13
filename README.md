@@ -10,6 +10,7 @@ SYNNEX is an academic collaboration application built with React, Vite, Capacito
 - **Authorization:** class membership and moderator checks enforced by Postgres policies. Privileged helper functions live in the unexposed `private` schema.
 - **Class provisioning:** authenticated RPC functions create a class and its initial representative membership atomically. Joining requires redeeming an invite code.
 - **Storage:** objects are isolated by class UUID and protected by Storage RLS. A server-side quota check enforces a 1 GiB class cap.
+- **Content integrity:** announcement, discussion, reply and resource uploader labels are derived from the authenticated database identity, not trusted from client input.
 
 The browser/mobile client uses only the Supabase publishable key. Never place a Supabase secret or service-role key in Vite variables or Android assets.
 
