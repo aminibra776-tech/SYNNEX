@@ -36,7 +36,7 @@ test('authorization helpers are isolated in the private schema', () => {
 test('membership inserts cannot bypass invite-code redemption', () => {
   assert.match(privateMigration, /drop policy if exists "Students request their own membership"/i);
   assert.match(privateMigration, /drop policy if exists "Request or create membership"/i);
-  assert.doesNotMatch(privateMigration, /create policy [^;]+ on public\\.class_memberships for insert/i);
+  assert.doesNotMatch(privateMigration, /create policy [^;]+ on public\.class_memberships for insert/i);
 });
 
 test('announcement view rows are scoped to the viewer and approved class membership', () => {
