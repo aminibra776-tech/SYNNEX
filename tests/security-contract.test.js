@@ -7,6 +7,8 @@ const privateMigration = readFileSync(
   new URL('../supabase/migrations/20261213162000_private_authorization_and_invite_enforcement.sql', import.meta.url),
   'utf8'
 );
+const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+const androidGradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
 const cleanupMigration = readFileSync(
   new URL('../supabase/migrations/20261213162100_drop_legacy_public_authorization_helpers.sql', import.meta.url),
   'utf8'
@@ -46,4 +48,19 @@ test('client clears stale data and reports storage cleanup failures', () => {
   assert.match(app, /setDataError\(queryError\.message\)/);
   assert.match(app, /unused storage can be recovered/);
   assert.match(app, /setActiveClassId\(''\);[\s\S]*?setAnnouncements\(\[\]\)/);
+});
+
+test('Android app disables cloud backup and cleartext traffic', () => {
+  assert.match(manifest, /android:allowBackup="false"/);
+  assert.match(manifest, /android:usesCleartextTraffic="false"/);
+  assert.doesNotMatch(manifest, /<external-path\b/);
+});
+
+test('Android release signing reads credentials from environment only', () => {
+  assert.match(androidGradle, /ANDROID_KEYSTORE_PATH/);
+  assert.match(androidGradle, /ANDROID_KEYSTORE_PASSWORD/);
+  assert.match(androidGradle, /ANDROID_KEY_ALIAS/);
+  assert.match(androidGradle, /ANDROID_KEY_PASSWORD/);
+  assert.match(androidGradle, /versionCode 2/);
+  assert.match(androidGradle, /versionName "1.1"/);
 });
