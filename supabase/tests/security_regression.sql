@@ -54,6 +54,16 @@ begin
   end if;
 
   begin
+    insert into storage.objects(bucket_id,name,metadata,owner_id)
+    values ('synnex-vault',
+      '33333333-3333-4333-8333-333333333333/pending-upload-test.txt',
+      '{"size":1234,"mimetype":"text/plain"}',
+      '22222222-2222-4222-8222-222222222222');
+    raise exception 'TEST FAILED: pending student uploaded directly to class storage';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
     insert into public.announcement_views(announcement_id,user_id)
     values ('44444444-4444-4444-8444-444444444444',
       '22222222-2222-4222-8222-222222222222');
@@ -101,6 +111,23 @@ begin
     and class_id='33333333-3333-4333-8333-333333333333';
 end $$;
 
+insert into storage.objects(bucket_id,name,metadata,owner_id)
+values ('synnex-vault',
+  '33333333-3333-4333-8333-333333333333/server-size-test.txt',
+  '{"size":1234567,"mimetype":"text/plain"}',
+  '11111111-1111-4111-8111-111111111111');
+insert into public.resources(class_id,title,unit,file_path,file_type,size_mb,uploaded_by)
+values ('33333333-3333-4333-8333-333333333333',
+  'server-size-test.txt','General Notes',
+  '33333333-3333-4333-8333-333333333333/server-size-test.txt',
+  'TXT',999,'Spoofed Uploader');
+do $body$
+begin
+  if (select size_mb from public.resources where file_path='33333333-3333-4333-8333-333333333333/server-size-test.txt') <> 1.18
+    then raise exception 'TEST FAILED: resource size was not derived from Storage metadata'; end if;
+  if (select uploaded_by from public.resources where file_path='33333333-3333-4333-8333-333333333333/server-size-test.txt') <> 'SYNNEX Test Rep (Class Representative)'
+    then raise exception 'TEST FAILED: resource uploader identity can be spoofed'; end if;
+end $body$;
 insert into public.discussions(id,class_id,unit,question,author_name)
 values ('55555555-5555-4555-8555-555555555555',
   '33333333-3333-4333-8333-333333333333','Test Unit','Test question','Spoofed Author');
