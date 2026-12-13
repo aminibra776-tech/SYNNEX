@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "android:run": "npm run build && npx cap sync android && npx cap run android",
-    "check": "npm run lint && npm run build",
+    "check": "npm test && npm run lint && npm run build",
     "test": "node --test"
   },
   "dependencies": {
