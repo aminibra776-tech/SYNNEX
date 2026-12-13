@@ -9,6 +9,7 @@ const privateMigration = readFileSync(
 );
 const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
 const androidGradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+const vercelConfig = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 const cleanupMigration = readFileSync(
   new URL('../supabase/migrations/20261213140740_drop_legacy_public_authorization_helpers.sql', import.meta.url),
   'utf8'
@@ -75,4 +76,18 @@ test('server-side author triggers prevent client-supplied author spoofing', () =
   assert.match(authorMigration, /create trigger sync_discussion_author_name/i);
   assert.match(authorMigration, /create trigger sync_discussion_reply_author_name/i);
   assert.match(authorMigration, /new\.uploaded_by:=actor_name/i);
+});
+
+test('web deployment sends baseline security headers', () => {
+  const headers = vercelConfig.headers.flatMap((rule) => rule.headers);
+  const names = new Set(headers.map((header) => header.key.toLowerCase()));
+  for (const name of [
+    'x-content-type-options',
+    'x-frame-options',
+    'referrer-policy',
+    'permissions-policy',
+    'strict-transport-security',
+  ]) {
+    assert.ok(names.has(name), `Missing security header: ${name}`);
+  }
 });
