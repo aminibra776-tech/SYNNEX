@@ -4,13 +4,13 @@ import test from 'node:test';
 
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const privateMigration = readFileSync(
-  new URL('../supabase/migrations/20261213162000_private_authorization_and_invite_enforcement.sql', import.meta.url),
+  new URL('../supabase/migrations/20261213140525_private_authorization_and_invite_enforcement.sql', import.meta.url),
   'utf8'
 );
 const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
 const androidGradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
 const cleanupMigration = readFileSync(
-  new URL('../supabase/migrations/20261213162100_drop_legacy_public_authorization_helpers.sql', import.meta.url),
+  new URL('../supabase/migrations/20261213140740_drop_legacy_public_authorization_helpers.sql', import.meta.url),
   'utf8'
 );
 
