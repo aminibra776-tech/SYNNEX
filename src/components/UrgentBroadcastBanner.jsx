@@ -9,17 +9,32 @@ export default function UrgentBroadcastBanner({
   currentUserId,
   userRole,
 }) {
+  const [authUserId, setAuthUserId] = useState(currentUserId || null);
   const [urgentAlert, setUrgentAlert] = useState(null);
   const [seenCount, setSeenCount] = useState(0);
   const [totalMembers, setTotalMembers] = useState(0);
   const [hasSeen, setHasSeen] = useState(false);
   const [submittingSeen, setSubmittingSeen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const isRep = REP_ROLES.includes(userRole);
+  const effectiveUserId = authUserId || currentUserId;
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (active && data?.user?.id) {
+        setAuthUserId(data.user.id);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchUrgentData = useCallback(async () => {
-    if (!classId || !currentUserId) return;
+    if (!classId || !effectiveUserId) return;
 
     const nowIso = new Date().toISOString();
 
@@ -54,14 +69,14 @@ export default function UrgentBroadcastBanner({
         .from('announcement_views')
         .select('user_id')
         .eq('announcement_id', activeAlert.id)
-        .eq('user_id', currentUserId)
+        .eq('user_id', effectiveUserId)
         .maybeSingle(),
     ]);
 
     setTotalMembers(membersRes.count || 0);
     setSeenCount(viewsRes.count || 0);
     setHasSeen(Boolean(myViewRes.data));
-  }, [classId, currentUserId]);
+  }, [classId, effectiveUserId]);
 
   useEffect(() => {
     fetchUrgentData();
@@ -81,7 +96,7 @@ export default function UrgentBroadcastBanner({
           filter: `announcement_id=eq.${urgentAlert.id}`,
         },
         (payload) => {
-          if (payload.new.user_id !== currentUserId) {
+          if (payload.new.user_id !== effectiveUserId) {
             setSeenCount((prev) => prev + 1);
           }
         }
@@ -105,26 +120,26 @@ export default function UrgentBroadcastBanner({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [urgentAlert?.id, currentUserId]);
+  }, [urgentAlert?.id, effectiveUserId]);
 
   const handleMarkAsSeen = async () => {
-    if (!urgentAlert || hasSeen || submittingSeen) return;
+    if (!urgentAlert || hasSeen || submittingSeen || !effectiveUserId) return;
 
+    setErrorMsg('');
     setSubmittingSeen(true);
     setHasSeen(true);
     setSeenCount((prev) => prev + 1);
 
-    const { error } = await supabase.from('announcement_views').upsert(
-      {
-        announcement_id: urgentAlert.id,
-        user_id: currentUserId,
-      },
-      { onConflict: 'announcement_id,user_id', ignoreDuplicates: true }
-    );
+    const { error } = await supabase.from('announcement_views').insert({
+      announcement_id: urgentAlert.id,
+      user_id: effectiveUserId,
+    });
 
-    if (error) {
+    if (error && error.code !== '23505') {
+      console.error('Mark as seen failed:', error);
       setHasSeen(false);
       setSeenCount((prev) => Math.max(0, prev - 1));
+      setErrorMsg(error.message || 'Could not confirm read receipt.');
     }
     setSubmittingSeen(false);
   };
@@ -376,6 +391,12 @@ export default function UrgentBroadcastBanner({
           {copied ? 'Copied & Opening WhatsApp...' : 'Share to WhatsApp'}
         </button>
       </div>
+
+      {errorMsg && (
+        <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', color: '#fca5a5' }}>
+          {errorMsg}
+        </p>
+      )}
     </div>
   );
 }
