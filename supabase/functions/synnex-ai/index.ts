@@ -23,19 +23,15 @@ Deno.serve(async (req: Request) => {
     if (!token) return json({ error: "Sign in to use SYNNEX AI." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+    const publishableKey = req.headers.get("apikey");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!supabaseUrl || !publishableKeysRaw) {
-      console.error("Supabase function environment is incomplete.");
+    if (!supabaseUrl || !publishableKey) {
+      console.error("Supabase URL or request publishable key is missing.");
       return json({ error: "SYNNEX AI is temporarily unavailable. Please try again later." }, 503);
     }
     if (!geminiApiKey) {
       return json({ error: "SYNNEX AI is not configured yet. The administrator must add the Gemini API key." }, 503);
     }
-
-    const publishableKeys = JSON.parse(publishableKeysRaw);
-    const publishableKey = publishableKeys.default;
-    if (!publishableKey) throw new Error("Supabase publishable key is unavailable.");
 
     const supabase = createClient(supabaseUrl, publishableKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
@@ -100,8 +96,7 @@ Deno.serve(async (req: Request) => {
             contents,
             generationConfig: {
               temperature: 0.45,
-              maxOutputTokens: 1200,
-              thinkingConfig: { thinkingLevel: "low" },
+              maxOutputTokens: 512,
             },
           }),
           signal: controller.signal,
