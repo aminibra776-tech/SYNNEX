@@ -64,8 +64,16 @@ export default function SynnexAIOrb({ classId }) {
       }
       setMessages((current) => [...current, { role: 'assistant', content: data.reply }]);
     } catch (requestError) {
-      const message = requestError?.context?.error || requestError?.message;
-      setError(message || 'Unable to reach SYNNEX AI. Please try again.');
+      let message = requestError?.message || 'Unable to reach SYNNEX AI. Please try again.';
+      if (requestError?.context && typeof requestError.context.json === 'function') {
+        try {
+          const payload = await requestError.context.json();
+          message = payload?.error || message;
+        } catch {
+          // Keep the original request error when the response has no JSON body.
+        }
+      }
+      setError(message);
     } finally {
       setSending(false);
     }
