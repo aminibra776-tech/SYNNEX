@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from './supabaseClient';
 import './App.css';
 import UrgentBroadcastBanner from './components/UrgentBroadcastBanner';
+import SynnexAIOrb from './components/SynnexAIOrb';
 const NAV_ITEMS = [
   { id: 'announcements', label: 'Announcements' },
   { id: 'discussions', label: 'Class Discussions' },
@@ -1308,6 +1309,8 @@ const [expiryHours, setExpiryHours] = useState(24);
                 <span className="hub-footnote-divider">•</span>
                 <span>{usedMB} MB / 1024 MB storage used</span>
               </div>
+
+              <SynnexAIOrb />
             </section>
           ) : (
             <>
