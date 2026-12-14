@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("Authorization");
-    const token = authorization?.replace(/^Bearer\s+/i, "");
+    const token = authorization?.replace(/^Bearer\\s+/i, "");
     if (!token || token === authorization) return json({ error: "Sign in to use SYNNEX AI." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -79,29 +79,41 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Your latest message must be from you." }, 400);
     }
 
-    const providerResponse = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: "You are SYNNEX AI, the academic assistant inside the SYNNEX university class platform. Be accurate, clear, calm, and supportive. Help students understand concepts, solve problems step by step, plan revision, create practice questions, and improve academic writing. Adapt explanations to the student's level. Never fabricate facts, citations, class announcements, deadlines, uploaded notes, or access to platform records. You do not currently have access to the class database or its files unless their contents are included in the conversation. If asked about private class information, explain that limitation. For calculations, show enough working to be checked. Encourage learning rather than simply doing assessed work dishonestly."
-            }],
-          },
-          contents,
-          generationConfig: { temperature: 0.45, maxOutputTokens: 1200 },
-        }),
-        signal: AbortSignal.timeout(45000),
-      },
-    );
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    let providerResponse: Response;
+    try {
+      providerResponse = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{
+                text: "You are SYNNEX AI, the academic assistant inside the SYNNEX university class platform. Be accurate, clear, calm, and supportive. Help students understand concepts, solve problems step by step, plan revision, create practice questions, and improve academic writing. Adapt explanations to the student's level. Never fabricate facts, citations, class announcements, deadlines, uploaded notes, or access to platform records. You do not currently have access to the class database or its files unless their contents are included in the conversation. If asked about private class information, explain that limitation. For calculations, show enough working to be checked. Encourage learning rather than simply doing assessed work dishonestly."
+              }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 1200,
+              thinkingConfig: { thinkingLevel: "low" },
+            },
+          }),
+          signal: controller.signal,
+        },
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!providerResponse.ok) {
       const providerError = await providerResponse.text();
       console.error("Gemini API request failed:", providerResponse.status, providerError.slice(0, 500));
       if (providerResponse.status === 429) return json({ error: "SYNNEX AI is busy or its current API quota has been reached. Try again shortly." }, 429);
       if (providerResponse.status === 401 || providerResponse.status === 403) return json({ error: "The Gemini API key was rejected. Check the key in Supabase Function Secrets." }, 502);
+      if (providerResponse.status === 503) return json({ error: "Gemini is temporarily experiencing high demand. Please try again in a moment." }, 503);
       return json({ error: "The AI service could not complete that request. Please try again." }, 502);
     }
 
@@ -110,8 +122,11 @@ Deno.serve(async (req: Request) => {
     if (!reply) return json({ error: "The AI service returned an empty response. Please try again." }, 502);
     return json({ reply, model: "gemini-3.8-flash" });
   } catch (error) {
-    console.error("SYNNEX AI function error:", error instanceof Error ? error.message : "Unknown error");
-    if (error instanceof Error && error.name === "TimeoutError") return json({ error: "The AI response took too long. Please try again." }, 504);
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("SYNNEX AI function error:", message);
+    if (error instanceof Error && (error.name === "AbortError" || /timed out|signal timed out/i.test(error.message))) {
+      return json({ error: "SYNNEX AI is taking longer than expected. Please try again." }, 504);
+    }
     return json({ error: "Something went wrong while contacting SYNNEX AI." }, 500);
   }
 });
