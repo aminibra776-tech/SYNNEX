@@ -1038,3 +1038,69 @@ select:focus-visible {
   margin: 0;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
 }
+
+
+/* Orbital navigation uses true glass spheres at every breakpoint. */
+.hub-bubble {
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  background:
+    radial-gradient(circle at 28% 20%, rgba(171, 224, 255, 0.28), transparent 28%),
+    radial-gradient(circle at 72% 82%, rgba(83, 104, 207, 0.20), transparent 38%),
+    linear-gradient(145deg, rgba(25, 56, 91, 0.98), rgba(7, 16, 32, 0.99));
+}
+
+.hub-bubble::after {
+  position: absolute;
+  z-index: 0;
+  content: "";
+  top: 14%;
+  left: 22%;
+  width: 34%;
+  height: 13%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.015));
+  filter: blur(2px);
+  transform: rotate(-28deg);
+  pointer-events: none;
+}
+
+.hub-bubble > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 700px) {
+  .hub-bubble,
+  .bubble-announcements,
+  .bubble-discussions,
+  .bubble-deadlines,
+  .bubble-resources,
+  .bubble-members,
+  .bubble-storage {
+    width: min(100%, 170px);
+    max-width: 170px;
+    min-height: 0;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    justify-self: center;
+    padding: 0.9rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .hub-bubble,
+  .bubble-announcements,
+  .bubble-discussions,
+  .bubble-deadlines,
+  .bubble-resources,
+  .bubble-members,
+  .bubble-storage {
+    width: min(100%, 164px);
+    max-width: 164px;
+    min-height: 0;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    margin-inline: auto;
+  }
+}
