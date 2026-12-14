@@ -17,8 +17,10 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("Authorization");
-    const token = authorization?.replace(/^Bearer\\s+/i, "");
-    if (!token || token === authorization) return json({ error: "Sign in to use SYNNEX AI." }, 401);
+    const token = authorization?.toLowerCase().startsWith("bearer ")
+      ? authorization.slice(7).trim()
+      : "";
+    if (!token) return json({ error: "Sign in to use SYNNEX AI." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
@@ -104,6 +106,9 @@ Deno.serve(async (req: Request) => {
           signal: controller.signal,
         },
       );
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error("Signal timed out");
+      throw error;
     } finally {
       clearTimeout(timeout);
     }
