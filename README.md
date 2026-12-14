@@ -1,4 +1,4 @@
-# SYNNEX
+# SYNNEX ENGINEERED BY SORA.
 
 SYNNEX is an academic collaboration application built with React, Vite, Capacitor and Supabase. It supports class membership, announcements, discussions, replies, deadlines and a private class resource vault.
 
