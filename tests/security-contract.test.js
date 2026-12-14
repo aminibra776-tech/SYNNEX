@@ -63,8 +63,8 @@ test('Android release signing reads credentials from environment only', () => {
   assert.match(androidGradle, /ANDROID_KEY_ALIAS/);
   assert.match(androidGradle, /ANDROID_KEY_PASSWORD/);
   assert.match(androidGradle, /targetSdkVersion rootProject\.ext\.targetSdkVersion/);
-  assert.match(androidGradle, /versionCode 2/);
-  assert.match(androidGradle, /versionName "1.1"/);
+  assert.match(androidGradle, /versionCode 3/);
+  assert.match(androidGradle, /versionName "2.0"/);
 });
 
 test('server-side author triggers prevent client-supplied author spoofing', () => {
