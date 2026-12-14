@@ -639,18 +639,19 @@
 
 .hub-bubble {
   position: relative;
-  width: 100%;
-  min-height: 164px;
-  max-width: 245px;
+  width: min(100%, 190px);
+  aspect-ratio: 1;
+  min-height: 0;
+  max-width: 190px;
   justify-self: center;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 0.42rem;
-  padding: 1.35rem 1.45rem;
+  padding: 1.2rem;
   overflow: hidden;
-  text-align: left;
+  text-align: center;
   color: var(--text-main);
   border: 1px solid rgba(136, 190, 237, 0.26);
   border-radius: 30px;
@@ -1026,4 +1027,14 @@ select:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.app-shell > .error-banner {
+  position: fixed;
+  top: 88px;
+  left: 1rem;
+  right: 1rem;
+  z-index: 70;
+  margin: 0;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
 }
