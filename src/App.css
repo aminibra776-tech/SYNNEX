@@ -1104,3 +1104,108 @@ select:focus-visible {
     margin-inline: auto;
   }
 }
+
+
+/* SYNNEX 2.0 orbital layout correction: six spheres in a 3 × 2 grid. */
+.orbital-hub {
+  min-height: auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: clamp(1.5rem, 3vw, 2.25rem);
+  padding: 1.5rem 0;
+}
+
+.hub-core {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: 0 0 auto;
+}
+
+.hub-orbit {
+  display: none;
+}
+
+.hub-bubbles {
+  width: min(100%, 900px);
+  margin-inline: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 26px);
+  padding: 0;
+}
+
+.bubble-announcements,
+.bubble-discussions,
+.bubble-deadlines,
+.bubble-resources,
+.bubble-members,
+.bubble-storage {
+  justify-self: center;
+}
+
+@media (max-width: 700px) {
+  .orbital-hub {
+    gap: 1.25rem;
+  }
+
+  .hub-bubbles {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hub-bubble,
+  .bubble-announcements,
+  .bubble-discussions,
+  .bubble-deadlines,
+  .bubble-resources,
+  .bubble-members,
+  .bubble-storage {
+    width: 100%;
+    max-width: 112px;
+    min-height: 0;
+    aspect-ratio: 1;
+    justify-self: center;
+    margin: 0;
+    padding: 0.45rem;
+  }
+
+  .hub-bubble strong {
+    font-size: clamp(0.58rem, 2.1vw, 0.76rem);
+    line-height: 1.12;
+  }
+
+  .hub-bubble small {
+    font-size: clamp(0.48rem, 1.7vw, 0.62rem);
+    line-height: 1.15;
+  }
+
+  .bubble-index {
+    font-size: 0.52rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .hub-bubbles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hub-bubble,
+  .bubble-announcements,
+  .bubble-discussions,
+  .bubble-deadlines,
+  .bubble-resources,
+  .bubble-members,
+  .bubble-storage {
+    width: 100%;
+    max-width: 100px;
+    min-height: 0;
+    aspect-ratio: 1;
+    margin: 0;
+  }
+}
+
