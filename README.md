@@ -2,6 +2,8 @@
 
 SYNNEX is an academic collaboration application built with React, Vite, Capacitor and Supabase. It supports class membership, announcements, discussions, replies, deadlines and a private class resource vault.
 
+The **Synnex 2.0 interface** adds an animated orbital workspace hub, class switching in the top bar and focused full-screen workspaces. This is a presentation and navigation upgrade: existing authentication, Supabase data, membership roles, and academic modules remain the same.
+
 ## Architecture
 
 - **Web client:** React + Vite.
