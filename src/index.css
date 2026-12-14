@@ -1,15 +1,16 @@
 :root {
-  --bg-deep: #060b19;
-  --bg-surface: #0b142c;
-  --bg-card: #101d3d;
-  --bg-hover: #162752;
-  --border-subtle: #1e3366;
-  --accent-primary: #3b82f6;
-  --accent-glow: #60a5fa;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --success: #10b981;
-  --warning: #f59e0b;
+  color-scheme: dark;
+  --bg-deep: #050a14;
+  --bg-surface: #0a1424;
+  --bg-card: #101e33;
+  --bg-hover: #172b46;
+  --border-subtle: #263d5b;
+  --accent-primary: #2d83c8;
+  --accent-glow: #82caff;
+  --text-main: #edf5ff;
+  --text-muted: #91a6bf;
+  --success: #37d49b;
+  --warning: #f2b85b;
 }
 
 * {
@@ -18,14 +19,35 @@
   padding: 0;
 }
 
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--bg-deep);
+}
+
 body {
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   background-color: var(--bg-deep);
   color: var(--text-main);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-button, select, input, textarea {
-  font-family: inherit;
+button,
+select,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #ffffff;
+  background: rgba(53, 145, 213, 0.45);
 }
