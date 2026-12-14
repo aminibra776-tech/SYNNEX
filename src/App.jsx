@@ -28,6 +28,7 @@ export default function App() {
   const [myMemberships, setMyMemberships] = useState([]);
   const [activeClassId, setActiveClassId] = useState('');
   const [activeTab, setActiveTab] = useState('announcements');
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
 
   // Auth Gate Forms
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'join' | 'create'
@@ -1179,15 +1180,52 @@ const [expiryHours, setExpiryHours] = useState(24);
 
       <div className="main-area">
         <header className="topbar">
-          <div className="breadcrumb-pill">
-            <span>{currentInstitution?.name}</span>
-            <span className="breadcrumb-sep">→</span>
-            <span>{currentDepartment?.name}</span>
-            <span className="breadcrumb-sep">→</span>
-            <span className="breadcrumb-class">{currentClass?.name}</span>
+          <div className="topbar-context">
+            <div className="breadcrumb-pill">
+              <span>{currentInstitution?.name}</span>
+              <span className="breadcrumb-sep">/</span>
+              <span>{currentDepartment?.name}</span>
+              <span className="breadcrumb-sep">/</span>
+              <span className="breadcrumb-class">{currentClass?.name}</span>
+            </div>
+            <select
+              className="role-select topbar-class-select"
+              aria-label="Switch active class"
+              value={currentClass.id}
+              onChange={(e) => {
+                setActiveClassId(e.target.value);
+                setWorkspaceOpen(false);
+              }}
+            >
+              {approvedMemberships.map((m) => (
+                <option key={m.class_id} value={m.class_id}>
+                  {m.classes?.name} ({m.role})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn-secondary topbar-class-action"
+              onClick={() => {
+                setModalMode('create');
+                setModalFeedback({ type: '', text: '' });
+                setShowClassModal(true);
+              }}
+            >
+              + New or Join
+            </button>
           </div>
 
           <div className="user-controls">
+            {workspaceOpen && (
+              <button
+                type="button"
+                className="btn-secondary workspace-back"
+                onClick={() => setWorkspaceOpen(false)}
+              >
+                ← Hub
+              </button>
+            )}
             <span>
               <strong>{profile?.full_name}</strong> ({role})
             </span>
@@ -1213,6 +1251,66 @@ const [expiryHours, setExpiryHours] = useState(24);
             currentUserId={profile?.id}
             userRole={role}
           />
+          {!workspaceOpen ? (
+            <section className="hub-screen" aria-label="SYNNEX workspace hub">
+              <div className="hub-heading">
+                <span className="eyebrow">YOUR CLASS, CONNECTED</span>
+                <h1>Welcome to your space.</h1>
+                <p>Choose a workspace to continue with {currentClass?.name}.</p>
+              </div>
+
+              <div className="orbital-hub">
+                <div className="hub-orbit hub-orbit-one" aria-hidden="true" />
+                <div className="hub-orbit hub-orbit-two" aria-hidden="true" />
+                <div className="hub-core" aria-label="SYNNEX Core">
+                  <span className="core-mark">S</span>
+                  <strong>SYNNEX</strong>
+                  <small>CLASS CORE</small>
+                </div>
+
+                <div className="hub-bubbles">
+                  <button type="button" className="hub-bubble bubble-announcements" onClick={() => { setActiveTab('announcements'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">01</span>
+                    <strong>Announcements</strong>
+                    <small>Official class updates</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-discussions" onClick={() => { setActiveTab('discussions'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">02</span>
+                    <strong>Class Discussions</strong>
+                    <small>Questions &amp; replies</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-deadlines" onClick={() => { setActiveTab('deadlines'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">03</span>
+                    <strong>Academic Deadlines</strong>
+                    <small>Keep dates in view</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-resources" onClick={() => { setActiveTab('resources'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">04</span>
+                    <strong>Notes &amp; Past Papers</strong>
+                    <small>Shared study vault</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-members" onClick={() => { setActiveTab('members'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">05</span>
+                    <strong>Class Access &amp; Roles</strong>
+                    <small>People &amp; permissions</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-storage" onClick={() => { setActiveTab('resources'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">06</span>
+                    <strong>Class Storage</strong>
+                    <small>{usedMB} MB of 1 GB used</small>
+                  </button>
+                </div>
+              </div>
+
+              <div className="hub-footnote">
+                <span className="status-pulse" />
+                <span>{approvedMembers.length} approved class {approvedMembers.length === 1 ? 'member' : 'members'}</span>
+                <span className="hub-footnote-divider">•</span>
+                <span>{usedMB} MB / 1024 MB storage used</span>
+              </div>
+            </section>
+          ) : (
+            <>
           {/* ANNOUNCEMENTS */}
           {activeTab === 'announcements' && (
             <section>
@@ -1746,6 +1844,8 @@ const [expiryHours, setExpiryHours] = useState(24);
                 })}
               </div>
             </section>
+          )}
+            </>
           )}
         </main>
 
