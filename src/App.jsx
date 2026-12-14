@@ -1310,7 +1310,7 @@ const [expiryHours, setExpiryHours] = useState(24);
                 <span>{usedMB} MB / 1024 MB storage used</span>
               </div>
 
-              <SynnexAIOrb />
+              <SynnexAIOrb classId={currentClass?.id} />
             </section>
           ) : (
             <>
