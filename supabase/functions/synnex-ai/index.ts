@@ -82,11 +82,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    console.log("Starting Gemini request with gemini-3.5-flash-lite.");
+    const timeout = setTimeout(() => controller.abort(), 25000);
     let providerResponse: Response;
     try {
       providerResponse = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
@@ -113,6 +114,7 @@ Deno.serve(async (req: Request) => {
       clearTimeout(timeout);
     }
 
+    console.log("Gemini response received:", providerResponse.status);
     if (!providerResponse.ok) {
       const providerError = await providerResponse.text();
       console.error("Gemini API request failed:", providerResponse.status, providerError.slice(0, 500));
@@ -125,7 +127,7 @@ Deno.serve(async (req: Request) => {
     const result = await providerResponse.json();
     const reply = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
     if (!reply) return json({ error: "The AI service returned an empty response. Please try again." }, 502);
-    return json({ reply, model: "gemini-3.8-flash" });
+    return json({ reply, model: "gemini-3.5-flash-lite" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("SYNNEX AI function error:", message);
