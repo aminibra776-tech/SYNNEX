@@ -1,7 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../supabaseClient';
 
-export default function SynnexAIOrb() {
+const WELCOME_MESSAGE = {
+  role: 'assistant',
+  content: "I'm SYNNEX AI. Ask me to explain a topic, work through a problem, prepare revision questions, or help organise your studies.",
+};
+
+export default function SynnexAIOrb({ classId }) {
   const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState([WELCOME_MESSAGE]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const transcriptRef = useRef(null);
+
+  useEffect(() => {
+    setMessages([WELCOME_MESSAGE]);
+    setDraft('');
+    setError('');
+  }, [classId]);
+
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+  }, [messages, sending, open]);
 
   function handlePointerMove(event) {
     if (event.pointerType === 'touch') return;
@@ -15,6 +37,38 @@ export default function SynnexAIOrb() {
   function resetPointer(event) {
     event.currentTarget.style.setProperty('--orb-pointer-x', '0deg');
     event.currentTarget.style.setProperty('--orb-pointer-y', '0deg');
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const content = draft.trim();
+    if (!content || sending || !classId) return;
+
+    const nextMessages = [...messages, { role: 'user', content }];
+    setMessages(nextMessages);
+    setDraft('');
+    setError('');
+    setSending(true);
+
+    try {
+      const conversation = nextMessages
+        .filter((message) => message !== WELCOME_MESSAGE)
+        .slice(-12)
+        .map(({ role, content: text }) => ({ role, content: text }));
+      const { data, error: invokeError } = await supabase.functions.invoke('synnex-ai', {
+        body: { classId, messages: conversation },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.reply || typeof data.reply !== 'string') {
+        throw new Error(data?.error || 'SYNNEX AI returned an invalid response.');
+      }
+      setMessages((current) => [...current, { role: 'assistant', content: data.reply }]);
+    } catch (requestError) {
+      const message = requestError?.context?.error || requestError?.message;
+      setError(message || 'Unable to reach SYNNEX AI. Please try again.');
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -42,7 +96,7 @@ export default function SynnexAIOrb() {
       </button>
 
       {open && (
-        <div className="synnex-ai-panel" id="synnex-ai-panel" role="region" aria-label="SYNNEX AI status">
+        <div className="synnex-ai-panel" id="synnex-ai-panel" role="region" aria-label="SYNNEX AI conversation">
           <div className="synnex-ai-panel-heading">
             <div>
               <span className="ai-panel-eyebrow">INTELLIGENCE LAYER</span>
@@ -57,15 +111,43 @@ export default function SynnexAIOrb() {
               ×
             </button>
           </div>
-          <p className="ai-panel-message">
-            Your class assistant interface is ready. Connect an AI provider to enable live conversations.
-          </p>
-          <div className="ai-connection-status">
-            <span className="ai-status-dot" />
-            <span>Interface ready</span>
-            <span className="ai-status-divider">·</span>
-            <span>AI engine not connected</span>
+
+          <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-relevant="additions">
+            {messages.map((message, index) => (
+              <div
+                className={`ai-chat-message ${message.role === 'user' ? 'is-user' : 'is-assistant'}`}
+                key={`${message.role}-${index}`}
+              >
+                <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
+                <p>{message.content}</p>
+              </div>
+            ))}
+            {sending && (
+              <div className="ai-chat-message is-assistant" role="status">
+                <span className="ai-chat-author">SYNNEX AI</span>
+                <p className="ai-typing-indicator">Thinking<span>.</span><span>.</span><span>.</span></p>
+              </div>
+            )}
           </div>
+
+          {error && <p className="ai-chat-error" role="alert">{error}</p>}
+          {!classId && <p className="ai-chat-error">Choose an approved class to use SYNNEX AI.</p>}
+
+          <form className="ai-chat-form" onSubmit={handleSubmit}>
+            <input
+              className="ai-chat-input"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Ask SYNNEX AI anything..."
+              aria-label="Message SYNNEX AI"
+              maxLength={4000}
+              disabled={sending || !classId}
+            />
+            <button className="ai-chat-send" type="submit" disabled={sending || !classId || !draft.trim()}>
+              {sending ? '...' : 'Send'}
+            </button>
+          </form>
+          <div className="ai-chat-footnote">Gemini-powered · Class access verified · Check important answers</div>
         </div>
       )}
     </section>
