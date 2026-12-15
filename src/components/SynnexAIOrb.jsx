@@ -112,6 +112,19 @@ export default function SynnexAIOrb({ classId }) {
     }
   }
 
+  function handlePointerCancel(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const body = event.currentTarget.querySelector('.ai-orb-body');
+    body?.style.setProperty('--orb-mark-wobble-x', '0deg');
+    body?.style.setProperty('--orb-mark-wobble-y', '0deg');
+    dragRef.current = null;
+    suppressClickRef.current = false;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
   function handleOrbClick(event) {
     if (suppressClickRef.current) {
       event.preventDefault();
@@ -173,7 +186,7 @@ export default function SynnexAIOrb({ classId }) {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
       >
         <span className="ai-orb-halo ai-orb-halo-one" aria-hidden="true" />
         <span className="ai-orb-halo ai-orb-halo-two" aria-hidden="true" />
