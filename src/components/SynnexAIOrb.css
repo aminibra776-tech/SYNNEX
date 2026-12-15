@@ -415,3 +415,28 @@
   background: #8293a8;
   box-shadow: none;
 }
+
+
+/* Direct-manipulation 3D rotation: drag with a pointer or swipe on touchscreens. */
+.synnex-ai-orb {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.synnex-ai-orb:active {
+  cursor: grabbing;
+}
+
+.ai-orb-body {
+  transform: rotateX(var(--orb-drag-rotate-y, 0deg)) rotateY(var(--orb-drag-rotate-x, 0deg));
+  transition: transform 120ms ease-out;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-body {
+    transition: none;
+  }
+}
