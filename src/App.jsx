@@ -1254,6 +1254,7 @@ const [expiryHours, setExpiryHours] = useState(24);
           />
           {!workspaceOpen ? (
             <section className="hub-screen" aria-label="SYNNEX workspace hub">
+              <div className="sora-watermark" aria-hidden="true">ENGINEERED BY SORA</div>
               <div className="hub-heading">
                 <span className="eyebrow">YOUR CLASS, CONNECTED</span>
                 <h1>Welcome to your space.</h1>
@@ -1852,9 +1853,6 @@ const [expiryHours, setExpiryHours] = useState(24);
           )}
         </main>
 
-        <footer className="py-4 text-center text-xs text-slate-400">
-          Created by Sora
-        </footer>
       </div>
 
       {/* Create / Join Class Modal */}
