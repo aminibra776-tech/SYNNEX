@@ -424,3 +424,18 @@
     animation: none;
   }
 }
+
+
+/* Pointer input rotates the WebGL mesh itself, not a flat canvas card. */
+.ai-orb-body {
+  transform: none;
+  transition: none;
+}
+
+.ai-orb-core-mark {
+  transform:
+    translateZ(24px)
+    rotateX(var(--orb-drag-rotate-y, 0deg))
+    rotateY(var(--orb-drag-rotate-x, 0deg));
+  transform-style: preserve-3d;
+}
