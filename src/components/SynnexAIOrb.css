@@ -234,30 +234,88 @@
   }
 }
 
-
-/* Transparent 3D glass shell: keep the existing S suspended inside the sphere. */
+/* Interactive glass sphere: WebGL renders the 3D shell; the existing S stays suspended inside it. */
 .synnex-ai-orb {
   perspective: 1100px;
   transform-style: preserve-3d;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.synnex-ai-orb:active {
+  cursor: grabbing;
 }
 
 .ai-orb-body {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  background: transparent;
   border: 1px solid rgba(205, 239, 255, 0.72);
-  background:
-    radial-gradient(ellipse at 27% 13%, rgba(255, 255, 255, 0.76) 0%, rgba(228, 248, 255, 0.25) 4%, transparent 18%),
-    radial-gradient(ellipse at 76% 82%, rgba(83, 160, 255, 0.13), transparent 42%),
-    radial-gradient(ellipse at 50% 50%, rgba(74, 166, 226, 0.035) 0%, rgba(35, 111, 176, 0.075) 62%, rgba(16, 54, 99, 0.22) 100%);
   box-shadow:
-    inset 10px 8px 18px rgba(255, 255, 255, 0.24),
-    inset -12px -15px 24px rgba(54, 135, 204, 0.2),
-    inset 0 0 0 1px rgba(225, 247, 255, 0.2),
-    0 0 34px rgba(54, 163, 255, 0.25),
-    0 18px 42px rgba(0, 0, 0, 0.28);
+    0 0 38px rgba(53, 165, 255, 0.22),
+    0 18px 42px rgba(0, 0, 0, 0.24);
+  transform: none;
   transform-style: preserve-3d;
-  backface-visibility: visible;
+  will-change: auto;
+}
+
+.ai-orb-webgl-glass {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ai-orb-atmosphere {
+  z-index: 3;
+  inset: 12%;
+  opacity: 0.72;
+}
+
+.ai-orb-particle {
+  z-index: 4;
+}
+
+.ai-orb-contour {
+  z-index: 5;
+  border-color: rgba(170, 224, 255, 0.25);
+  box-shadow: 0 0 16px rgba(64, 177, 255, 0.14);
+}
+
+.ai-orb-contour-two {
+  border-color: rgba(190, 181, 255, 0.2);
+}
+
+.ai-orb-core-mark {
+  position: relative;
+  z-index: 6;
+  width: 31%;
+  height: 31%;
+  border: 0;
+  border-radius: 50%;
+  color: #f7fcff;
+  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.16), rgba(17,55,91,.08) 68%, transparent);
+  box-shadow:
+    0 0 24px rgba(107, 199, 255, 0.3),
+    0 0 54px rgba(83, 157, 255, 0.16);
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  font-weight: 850;
+  text-shadow:
+    0 2px 2px rgba(0, 18, 42, 0.45),
+    0 0 16px rgba(195, 235, 255, 0.95);
+  transform:
+    translateZ(24px)
+    rotateX(var(--orb-drag-rotate-y, 0deg))
+    rotateY(var(--orb-drag-rotate-x, 0deg));
+  transform-style: preserve-3d;
+  animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
 }
 
 .ai-orb-body::before,
@@ -265,13 +323,13 @@
   content: "";
   position: absolute;
   inset: 2%;
-  z-index: 7;
   border: 1px solid rgba(225, 247, 255, 0.32);
   border-radius: 50%;
   pointer-events: none;
 }
 
 .ai-orb-body::before {
+  z-index: 7;
   background:
     linear-gradient(118deg, rgba(255,255,255,.28), transparent 19% 76%, rgba(116,194,255,.12)),
     radial-gradient(ellipse at 28% 10%, rgba(255,255,255,.3), transparent 24%);
@@ -279,6 +337,7 @@
 }
 
 .ai-orb-body::after {
+  z-index: 1;
   inset: 5%;
   border-color: rgba(119, 198, 255, 0.2);
   background: radial-gradient(ellipse at 50% 110%, rgba(54, 142, 224, 0.12), transparent 58%);
@@ -295,37 +354,7 @@
   box-shadow:
     inset 0 0 0 2px rgba(190, 230, 255, 0.08),
     inset 0 0 22px rgba(210, 241, 255, 0.12);
-}
-
-.ai-orb-atmosphere {
-  z-index: 2;
-  inset: 12%;
-  opacity: 0.72;
-  background:
-    radial-gradient(circle at 26% 31%, rgba(199,245,255,.9) 0 1px, transparent 2px),
-    radial-gradient(circle at 67% 24%, rgba(166,205,255,.95) 0 1px, transparent 2px),
-    radial-gradient(circle at 72% 66%, rgba(216,194,255,.82) 0 1px, transparent 2px),
-    radial-gradient(circle at 34% 73%, rgba(141,215,255,.8) 0 1px, transparent 2px);
-}
-
-.ai-orb-core-mark {
-  position: relative;
-  z-index: 5;
-  width: 31%;
-  height: 31%;
-  border: 0;
-  border-radius: 50%;
-  color: #f7fcff;
-  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.16), rgba(17,55,91,.08) 68%, transparent);
-  box-shadow:
-    0 0 24px rgba(107, 199, 255, 0.3),
-    0 0 54px rgba(83, 157, 255, 0.16);
-  font-size: clamp(2rem, 5vw, 3.1rem);
-  font-weight: 850;
-  text-shadow:
-    0 2px 2px rgba(0, 18, 42, 0.45),
-    0 0 16px rgba(195, 235, 255, 0.95);
-  transform: translateZ(18px);
+  pointer-events: none;
 }
 
 .ai-orb-sheen {
@@ -337,81 +366,21 @@
   background: linear-gradient(180deg, rgba(255,255,255,.82), rgba(225,246,255,.16) 48%, transparent);
   filter: blur(4px);
   transform: rotate(-34deg) translateZ(28px);
-}
-
-.ai-orb-contour {
-  z-index: 4;
-  border-color: rgba(170, 224, 255, 0.25);
-  box-shadow: 0 0 16px rgba(64, 177, 255, 0.14);
-}
-
-.ai-orb-contour-two {
-  border-color: rgba(190, 181, 255, 0.2);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ai-orb-body {
-    transition: none;
-  }
-}
-
-/* Real WebGL sphere mesh: the canvas supplies spherical depth and view-dependent glass lighting. */
-.ai-orb-body {
-  position: relative;
-  background: transparent;
-  box-shadow:
-    0 0 38px rgba(53, 165, 255, 0.22),
-    0 18px 42px rgba(0, 0, 0, 0.24);
-  transform-style: preserve-3d;
-}
-
-.ai-orb-webgl-glass {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
   pointer-events: none;
 }
 
-.ai-orb-atmosphere {
-  z-index: 3;
-}
-
-.ai-orb-particle {
-  z-index: 4;
-}
-
-.ai-orb-contour {
-  z-index: 5;
-}
-
-.ai-orb-core-mark {
-  z-index: 6;
-  position: relative;
-  transform: translateZ(24px);
-  animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
-}
-
-.ai-orb-body::before {
-  z-index: 7;
+.ai-orb-orbit {
   pointer-events: none;
 }
 
-.ai-orb-body::after {
-  z-index: 1;
+.synnex-ai-orb:hover .ai-orb-orbit-one,
+.synnex-ai-orb:focus-visible .ai-orb-orbit-one {
+  filter: drop-shadow(0 0 11px rgba(96, 194, 255, 0.82));
 }
 
-.ai-orb-glass-layer {
-  z-index: 8;
-  pointer-events: none;
-}
-
-.ai-orb-sheen {
-  z-index: 9;
-  pointer-events: none;
+.synnex-ai-orb:hover .ai-orb-orbit-two,
+.synnex-ai-orb:focus-visible .ai-orb-orbit-two {
+  filter: drop-shadow(0 0 10px rgba(177, 153, 255, 0.78));
 }
 
 @keyframes ai-orb-core-suspension {
@@ -419,23 +388,29 @@
   50% { translate: 0 -3px; rotate: 1deg; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ai-orb-core-mark {
-    animation: none;
+@media (hover: none) {
+  .ai-orb-orbit {
+    opacity: 0.72;
   }
 }
 
+@media (max-width: 700px) {
+  .ai-orb-orbit {
+    width: 108%;
+  }
 
-/* Pointer input rotates the WebGL mesh itself, not a flat canvas card. */
-.ai-orb-body {
-  transform: none;
-  transition: none;
+  .ai-orb-orbit-two {
+    width: 92%;
+  }
 }
 
-.ai-orb-core-mark {
-  transform:
-    translateZ(24px)
-    rotateX(var(--orb-drag-rotate-y, 0deg))
-    rotateY(var(--orb-drag-rotate-x, 0deg));
-  transform-style: preserve-3d;
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-orbit-one,
+  .ai-orb-orbit-two,
+  .ai-orb-particle-one,
+  .ai-orb-particle-two,
+  .ai-orb-particle-three,
+  .ai-orb-core-mark {
+    animation: none;
+  }
 }
