@@ -127,3 +127,40 @@ test('SYNNEX AI explains its class-context and resource-file boundaries to users
   assert.match(orb, /I can see resource details, but not the files themselves/);
   assert.match(orb, /Class context enabled/);
 });
+
+
+test('the existing SYNNEX AI is configured as a deeper academic tutor', () => {
+  const ai = readFileSync(
+    new URL('../supabase/functions/synnex-ai/index.ts', import.meta.url),
+    'utf8'
+  );
+  assert.match(ai, /existing academic tutor and learning assistant/);
+  for (const capability of [
+    'complete lessons',
+    'worked examples',
+    'flashcards',
+    'exam-style questions',
+    'mark a student',
+    'programming',
+    'nutrition and dietetics',
+    'research methods',
+  ]) {
+    assert.ok(ai.toLowerCase().includes(capability.toLowerCase()), `Missing teaching capability: ${capability}`);
+  }
+  assert.match(ai, /thinkingConfig:\s*\{\s*thinkingLevel:\s*"MEDIUM"\s*\}/);
+  assert.match(ai, /maxOutputTokens:\s*3072/);
+  assert.match(ai, /Resource file contents are NOT available/);
+});
+
+test('study shortcuts extend the existing SYNNEX AI composer without creating another assistant', () => {
+  const orb = readFileSync(
+    new URL('../src/components/SynnexAIOrb.jsx', import.meta.url),
+    'utf8'
+  );
+  for (const label of ['Teach a lesson', 'Quiz me', 'Explain simply', 'Exam practice', 'Revision notes', 'Mark my answer']) {
+    assert.ok(orb.includes(`label: '${label}'`), `Missing study action: ${label}`);
+  }
+  assert.match(orb, /onClick=\{\(\) => setDraft\(action\.prompt\)\}/);
+  assert.match(orb, /supabase\.functions\.invoke\('synnex-ai'/);
+  assert.doesNotMatch(orb, /createClient\(|new SynnexAI|second assistant/i);
+});
