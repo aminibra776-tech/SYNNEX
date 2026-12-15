@@ -34,8 +34,8 @@ const WELCOME_MESSAGE = {
   content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. I can see resource details, but not the files themselves.",
 };
 
-export default function SynnexAIOrb({ classId, studentName }) {
-  const [open, setOpen] = useState(true);
+export default function SynnexAIOrb({ classId }) {
+  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -176,20 +176,17 @@ export default function SynnexAIOrb({ classId, studentName }) {
           <span className="ai-orb-contour ai-orb-contour-two" />
           <span className="ai-orb-core-mark">S</span>
         </span>
-        <span className="ai-orb-label">SYNNEX</span>
-        <span className="ai-orb-caption">YOUR AI LEARNING COMPANION</span>
+        <span className="ai-orb-label">SYNNEX AI</span>
+        <span className="ai-orb-caption">{open ? 'CORE ACTIVE' : 'TAP TO ACTIVATE'}</span>
       </button>
 
       {open && (
         <div className="synnex-ai-panel" id="synnex-ai-panel" role="region" aria-label="SYNNEX AI conversation">
           <div className="synnex-ai-panel-heading">
             <div>
-              <span className="ai-panel-eyebrow">YOUR LEARNING COMPANION</span>
+              <span className="ai-panel-eyebrow">INTELLIGENCE LAYER</span>
               <h2>SYNNEX AI</h2>
             </div>
-            <span className={`ai-panel-status ${classId ? 'is-ready' : 'is-idle'}`}>
-              <span className="ai-status-dot" /> {classId ? 'Ready' : 'Select a class'}
-            </span>
             <button
               type="button"
               className="ai-panel-close"
@@ -199,10 +196,6 @@ export default function SynnexAIOrb({ classId, studentName }) {
               ×
             </button>
           </div>
-
-          <p className="ai-panel-greeting">
-            Hello, {studentName?.trim().split(/\s+/)[0] || 'there'}! What would you like to learn today?
-          </p>
 
           <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-relevant="additions">
             {messages.map((message, index) => (
