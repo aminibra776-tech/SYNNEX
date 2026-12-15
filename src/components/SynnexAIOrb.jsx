@@ -82,7 +82,7 @@ export default function SynnexAIOrb({ classId }) {
     const body = event.currentTarget.querySelector('.ai-orb-body');
     if (!body) return;
     const rotationX = drag.rotationX + deltaX * 0.7;
-    const rotationY = Math.max(-65, Math.min(65, drag.rotationY - deltaY * 0.7));
+    const rotationY = drag.rotationY - deltaY * 0.7;
     body.dataset.rotationX = String(rotationX);
     body.dataset.rotationY = String(rotationY);
     body.style.setProperty('--orb-drag-rotate-x', `${rotationX}deg`);
