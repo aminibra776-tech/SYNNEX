@@ -148,7 +148,9 @@ export default function SynnexAIOrb({ classId, studentName }) {
               <span className="ai-panel-eyebrow">YOUR LEARNING COMPANION</span>
               <h2>SYNNEX AI</h2>
             </div>
-            <span className="ai-panel-status"><span className="ai-status-dot" /> Online</span>
+            <span className={`ai-panel-status ${classId ? 'is-ready' : 'is-idle'}`}>
+              <span className="ai-status-dot" /> {classId ? 'Ready' : 'Select a class'}
+            </span>
             <button
               type="button"
               className="ai-panel-close"
