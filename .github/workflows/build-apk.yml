@@ -33,9 +33,6 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Type-check SYNNEX AI Edge Function
-        run: deno check supabase/functions/synnex-ai/index.ts
-
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -44,6 +41,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Type-check SYNNEX AI Edge Function
+        run: deno check supabase/functions/synnex-ai/index.ts
 
       - name: Audit all npm dependencies
         run: npm audit --audit-level=high
