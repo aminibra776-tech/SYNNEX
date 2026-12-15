@@ -1850,3 +1850,24 @@ select:focus-visible {
     margin-top: 0.25rem;
   }
 }
+
+
+.main-area {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sidebar {
+  flex: 0 0 258px;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    flex-basis: auto;
+  }
+
+  .main-area {
+    width: 100%;
+  }
+}
