@@ -1555,3 +1555,44 @@ select:focus-visible {
 .ai-study-action:focus-visible { outline:2px solid #8bd6ff; outline-offset:2px; }
 .ai-study-action:disabled { opacity:.42; cursor:not-allowed; }
 @media (prefers-reduced-motion:reduce) { .ai-study-action { transition:none; } }
+
+
+/* Founder watermark: decorative background layer, behind the hub orbs. */
+.sora-watermark {
+  position: absolute;
+  z-index: 0;
+  top: 67%;
+  left: 50%;
+  width: max-content;
+  max-width: 100%;
+  transform: translate(-50%, -50%);
+  color: rgba(133, 177, 231, 0.2);
+  font-size: clamp(1rem, 5vw, 4.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: clamp(0.08em, 0.55vw, 0.24em);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 rgba(5, 15, 31, 0.95),
+    0 5px 0 rgba(5, 15, 31, 0.72),
+    0 10px 18px rgba(0, 0, 0, 0.78),
+    0 0 26px rgba(43, 133, 255, 0.24),
+    0 0 42px rgba(112, 76, 255, 0.16);
+  pointer-events: none;
+  user-select: none;
+}
+
+.orbital-hub,
+.hub-footnote {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 700px) {
+  .sora-watermark {
+    top: 66%;
+    font-size: clamp(0.82rem, 4.6vw, 1.55rem);
+    letter-spacing: 0.075em;
+  }
+}
