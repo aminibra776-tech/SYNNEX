@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import './SynnexAIOrb.css';
+import SynnexOrbGlassScene from './SynnexOrbGlassScene';
 
 const STUDY_ACTIONS = [
   {
@@ -166,6 +167,7 @@ export default function SynnexAIOrb({ classId }) {
         <span className="ai-orb-orbit ai-orb-orbit-one" aria-hidden="true" />
         <span className="ai-orb-orbit ai-orb-orbit-two" aria-hidden="true" />
         <span className="ai-orb-body" aria-hidden="true">
+          <SynnexOrbGlassScene />
           <span className="ai-orb-glass-layer" />
           <span className="ai-orb-atmosphere" />
           <span className="ai-orb-particle ai-orb-particle-one" />
