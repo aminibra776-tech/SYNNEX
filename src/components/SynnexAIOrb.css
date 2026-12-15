@@ -1,13 +1,16 @@
-/* Lightweight 3D glass treatment for the existing SYNNEX AI orb.
-   Uses CSS compositing and transforms only; no WebGL or extra runtime dependency. */
+/* SYNNEX AI orb: 3D WebGL glass shell, suspended S mark, and orbital accents. */
 
 .synnex-ai-orb {
-  --orb-pointer-x: 0deg;
-  --orb-pointer-y: 0deg;
-  position: relative;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
   transform-style: preserve-3d;
-  touch-action: pan-y;
-  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.synnex-ai-orb:active {
+  cursor: grabbing;
 }
 
 .ai-orb-halo,
@@ -42,47 +45,52 @@
 }
 
 .ai-orb-body {
-  z-index: 2;
+  position: relative;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 29% 16%, rgba(255, 255, 255, 0.96) 0%, rgba(190, 235, 255, 0.68) 3%, rgba(91, 177, 255, 0.22) 13%, transparent 31%),
-    radial-gradient(ellipse at 72% 78%, rgba(111, 78, 232, 0.7) 0%, transparent 43%),
-    radial-gradient(ellipse at 37% 39%, rgba(30, 142, 211, 0.92) 0%, rgba(12, 65, 116, 0.96) 43%, #030b1b 82%);
+  isolation: isolate;
+  border: 1px solid rgba(205, 239, 255, 0.72);
+  border-radius: 50%;
+  background: transparent;
   box-shadow:
-    inset 13px 10px 22px rgba(235, 250, 255, 0.3),
-    inset -22px -25px 38px rgba(0, 0, 0, 0.72),
-    inset 0 0 26px rgba(88, 190, 255, 0.28),
-    0 0 42px rgba(43, 148, 255, 0.42),
-    0 20px 48px rgba(0, 0, 0, 0.38);
-  backface-visibility: hidden;
-  will-change: transform;
+    0 0 38px rgba(53, 165, 255, 0.22),
+    0 18px 42px rgba(0, 0, 0, 0.24);
+  transform: none;
+  transition: box-shadow 300ms ease;
+  animation: ai-orb-body-float 7s ease-in-out infinite;
+  will-change: translate;
 }
 
-.ai-orb-glass-layer {
+.ai-orb-webgl-glass {
   position: absolute;
-  z-index: 3;
-  inset: 1px;
-  border: 1px solid rgba(224, 246, 255, 0.4);
-  border-radius: inherit;
-  background:
-    linear-gradient(132deg, rgba(255, 255, 255, 0.24), transparent 23% 65%, rgba(127, 167, 255, 0.1)),
-    radial-gradient(ellipse at 23% 17%, rgba(255, 255, 255, 0.22), transparent 28%);
-  box-shadow: inset 0 0 18px rgba(194, 233, 255, 0.12);
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   pointer-events: none;
+}
+
+.ai-orb-body[data-webgl-fallback="true"] {
+  background:
+    radial-gradient(ellipse at 28% 15%, rgba(255,255,255,.7), transparent 23%),
+    radial-gradient(ellipse at 70% 78%, rgba(111,78,232,.25), transparent 45%),
+    radial-gradient(ellipse at 40% 42%, rgba(30,142,211,.25), rgba(7,24,49,.12) 72%);
 }
 
 .ai-orb-atmosphere {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   inset: 8%;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 26% 31%, rgba(199, 245, 255, 0.72) 0 1px, transparent 2px),
-    radial-gradient(circle at 67% 24%, rgba(166, 205, 255, 0.8) 0 1px, transparent 2px),
-    radial-gradient(circle at 72% 66%, rgba(216, 194, 255, 0.68) 0 1px, transparent 2px),
-    radial-gradient(circle at 34% 73%, rgba(141, 215, 255, 0.62) 0 1px, transparent 2px),
-    radial-gradient(ellipse at 50% 50%, rgba(84, 174, 255, 0.12), transparent 68%);
-  opacity: 0.9;
+    radial-gradient(circle at 26% 31%, rgba(199,245,255,.72) 0 1px, transparent 2px),
+    radial-gradient(circle at 67% 24%, rgba(166,205,255,.8) 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 66%, rgba(216,194,255,.68) 0 1px, transparent 2px),
+    radial-gradient(circle at 34% 73%, rgba(141,215,255,.62) 0 1px, transparent 2px);
+  opacity: .72;
   pointer-events: none;
 }
 
@@ -93,7 +101,7 @@
   height: 4px;
   border-radius: 50%;
   background: #e9faff;
-  box-shadow: 0 0 8px 2px rgba(136, 218, 255, 0.72);
+  box-shadow: 0 0 8px 2px rgba(136,218,255,.72);
   pointer-events: none;
 }
 
@@ -109,7 +117,7 @@
   width: 3px;
   height: 3px;
   background: #d8caff;
-  box-shadow: 0 0 9px 2px rgba(172, 151, 255, 0.72);
+  box-shadow: 0 0 9px 2px rgba(172,151,255,.72);
   animation: ai-orb-particle-drift 7.2s ease-in-out -2s infinite;
 }
 
@@ -121,46 +129,125 @@
   animation: ai-orb-particle-drift 6.4s ease-in-out -3s infinite;
 }
 
-.ai-orb-sheen {
-  z-index: 5;
-  width: 48%;
-  height: 19%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(213, 242, 255, 0.12) 48%, transparent);
-  filter: blur(4px);
-}
-
 .ai-orb-contour {
-  z-index: 2;
-  border-color: rgba(167, 225, 255, 0.38);
-  box-shadow: 0 0 18px rgba(64, 177, 255, 0.22);
+  position: absolute;
+  z-index: 5;
+  width: 115%;
+  height: 46%;
+  border: 1px solid rgba(170,224,255,.25);
+  border-radius: 50%;
+  transform: rotate(-34deg) translateZ(12px);
+  box-shadow: 0 0 16px rgba(64,177,255,.14);
+  pointer-events: none;
 }
 
 .ai-orb-contour-two {
-  border-color: rgba(181, 169, 255, 0.3);
+  width: 72%;
+  height: 120%;
+  border-color: rgba(190,181,255,.2);
+  transform: rotate(38deg) translateZ(10px);
 }
 
 .ai-orb-core-mark {
+  position: relative;
   z-index: 6;
-  border-color: rgba(228, 247, 255, 0.64);
-  background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.18), rgba(5, 20, 43, 0.58));
+  display: grid;
+  place-items: center;
+  width: 34%;
+  height: 34%;
+  border: 0;
+  border-radius: 50%;
+  color: #f7fcff;
+  background: transparent;
+  box-shadow: none;
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  text-shadow:
+    0 1px 0 #9bdcff,
+    0 2px 0 #4f9bd1,
+    0 3px 0 #28628f,
+    0 4px 8px rgba(0, 13, 34, .72),
+    0 0 18px rgba(195,235,255,.96),
+    0 0 34px rgba(91,176,255,.52);
+  transform:
+    translateZ(32px)
+    rotateX(var(--orb-drag-rotate-y, 0deg))
+    rotateY(var(--orb-drag-rotate-x, 0deg));
+  transform-style: preserve-3d;
+  animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
+}
+
+.ai-orb-body::before,
+.ai-orb-body::after {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border: 1px solid rgba(225,247,255,.32);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ai-orb-body::before {
+  z-index: 7;
+  background:
+    linear-gradient(118deg, rgba(255,255,255,.28), transparent 19% 76%, rgba(116,194,255,.12)),
+    radial-gradient(ellipse at 28% 10%, rgba(255,255,255,.3), transparent 24%);
+  box-shadow: inset 0 0 22px rgba(216,243,255,.13);
+}
+
+.ai-orb-body::after {
+  z-index: 1;
+  inset: 5%;
+  border-color: rgba(119,198,255,.2);
+  background: radial-gradient(ellipse at 50% 110%, rgba(54,142,224,.12), transparent 58%);
+}
+
+.ai-orb-glass-layer {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  border: 1px solid rgba(239,250,255,.56);
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.16), transparent 28% 70%, rgba(128,190,255,.08)),
+    radial-gradient(ellipse at 30% 12%, rgba(255,255,255,.18), transparent 30%);
   box-shadow:
-    0 0 30px rgba(111, 203, 255, 0.36),
-    inset 0 0 12px rgba(214, 242, 255, 0.16);
-  text-shadow: 0 0 20px rgba(190, 235, 255, 0.96);
+    inset 0 0 0 2px rgba(190,230,255,.08),
+    inset 0 0 22px rgba(210,241,255,.12);
+  pointer-events: none;
+}
+
+.ai-orb-sheen {
+  position: absolute;
+  z-index: 9;
+  top: 8%;
+  left: 16%;
+  width: 48%;
+  height: 19%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255,255,255,.82), rgba(225,246,255,.16) 48%, transparent);
+  filter: blur(4px);
+  transform: rotate(-34deg) translateZ(28px);
+  pointer-events: none;
+}
+
+.synnex-ai-orb:hover .ai-orb-body,
+.synnex-ai-orb:focus-visible .ai-orb-body,
+.synnex-ai-orb[aria-expanded="true"] .ai-orb-body {
+  box-shadow:
+    0 0 52px rgba(53,165,255,.36),
+    0 20px 48px rgba(0,0,0,.32);
 }
 
 .synnex-ai-orb:hover .ai-orb-orbit-one,
 .synnex-ai-orb:focus-visible .ai-orb-orbit-one {
-  filter: drop-shadow(0 0 11px rgba(96, 194, 255, 0.82));
+  filter: drop-shadow(0 0 11px rgba(96,194,255,.82));
 }
 
 .synnex-ai-orb:hover .ai-orb-orbit-two,
 .synnex-ai-orb:focus-visible .ai-orb-orbit-two {
-  filter: drop-shadow(0 0 10px rgba(177, 153, 255, 0.78));
-}
-
-.synnex-ai-orb:active .ai-orb-body {
-  transition-duration: 90ms;
+  filter: drop-shadow(0 0 10px rgba(177,153,255,.78));
 }
 
 @keyframes ai-orb-orbit-one {
@@ -174,213 +261,13 @@
 }
 
 @keyframes ai-orb-particle-drift {
-  0%, 100% { translate: 0 0; opacity: 0.48; }
+  0%, 100% { translate: 0 0; opacity: .48; }
   50% { translate: 3px -7px; opacity: 1; }
 }
 
-@media (hover: none) {
-  .ai-orb-orbit {
-    opacity: 0.72;
-  }
-}
-
-@media (max-width: 700px) {
-  .ai-orb-orbit {
-    width: 108%;
-  }
-
-  .ai-orb-orbit-two {
-    width: 92%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ai-orb-orbit-one,
-  .ai-orb-orbit-two,
-  .ai-orb-particle-one,
-  .ai-orb-particle-two,
-  .ai-orb-particle-three {
-    animation: none;
-  }
-
-  .ai-orb-body {
-    will-change: auto;
-    transition: none;
-  }
-}
-
-
-/* Direct manipulation for the existing orb only. */
-.synnex-ai-orb {
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.synnex-ai-orb:active {
-  cursor: grabbing;
-}
-
-.ai-orb-body {
-  transform: rotateX(var(--orb-drag-rotate-y, 0deg)) rotateY(var(--orb-drag-rotate-x, 0deg));
-  transition: transform 120ms ease-out;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ai-orb-body {
-    transition: none;
-  }
-}
-
-/* Interactive glass sphere: WebGL renders the 3D shell; the existing S stays suspended inside it. */
-.synnex-ai-orb {
-  perspective: 1100px;
-  transform-style: preserve-3d;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.synnex-ai-orb:active {
-  cursor: grabbing;
-}
-
-.ai-orb-body {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background: transparent;
-  border: 1px solid rgba(205, 239, 255, 0.72);
-  box-shadow:
-    0 0 38px rgba(53, 165, 255, 0.22),
-    0 18px 42px rgba(0, 0, 0, 0.24);
-  transform: none;
-  transform-style: preserve-3d;
-  will-change: auto;
-}
-
-.ai-orb-webgl-glass {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.ai-orb-atmosphere {
-  z-index: 3;
-  inset: 12%;
-  opacity: 0.72;
-}
-
-.ai-orb-particle {
-  z-index: 4;
-}
-
-.ai-orb-contour {
-  z-index: 5;
-  border-color: rgba(170, 224, 255, 0.25);
-  box-shadow: 0 0 16px rgba(64, 177, 255, 0.14);
-}
-
-.ai-orb-contour-two {
-  border-color: rgba(190, 181, 255, 0.2);
-}
-
-.ai-orb-core-mark {
-  position: relative;
-  z-index: 6;
-  width: 31%;
-  height: 31%;
-  border: 0;
-  border-radius: 50%;
-  color: #f7fcff;
-  background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.16), rgba(17,55,91,.08) 68%, transparent);
-  box-shadow:
-    0 0 24px rgba(107, 199, 255, 0.3),
-    0 0 54px rgba(83, 157, 255, 0.16);
-  font-size: clamp(2rem, 5vw, 3.1rem);
-  font-weight: 850;
-  text-shadow:
-    0 2px 2px rgba(0, 18, 42, 0.45),
-    0 0 16px rgba(195, 235, 255, 0.95);
-  transform:
-    translateZ(24px)
-    rotateX(var(--orb-drag-rotate-y, 0deg))
-    rotateY(var(--orb-drag-rotate-x, 0deg));
-  transform-style: preserve-3d;
-  animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
-}
-
-.ai-orb-body::before,
-.ai-orb-body::after {
-  content: "";
-  position: absolute;
-  inset: 2%;
-  border: 1px solid rgba(225, 247, 255, 0.32);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.ai-orb-body::before {
-  z-index: 7;
-  background:
-    linear-gradient(118deg, rgba(255,255,255,.28), transparent 19% 76%, rgba(116,194,255,.12)),
-    radial-gradient(ellipse at 28% 10%, rgba(255,255,255,.3), transparent 24%);
-  box-shadow: inset 0 0 22px rgba(216, 243, 255, 0.13);
-}
-
-.ai-orb-body::after {
-  z-index: 1;
-  inset: 5%;
-  border-color: rgba(119, 198, 255, 0.2);
-  background: radial-gradient(ellipse at 50% 110%, rgba(54, 142, 224, 0.12), transparent 58%);
-}
-
-.ai-orb-glass-layer {
-  z-index: 8;
-  inset: 0;
-  border: 1px solid rgba(239, 250, 255, 0.56);
-  border-radius: inherit;
-  background:
-    linear-gradient(135deg, rgba(255,255,255,.16), transparent 28% 70%, rgba(128,190,255,.08)),
-    radial-gradient(ellipse at 30% 12%, rgba(255,255,255,.18), transparent 30%);
-  box-shadow:
-    inset 0 0 0 2px rgba(190, 230, 255, 0.08),
-    inset 0 0 22px rgba(210, 241, 255, 0.12);
-  pointer-events: none;
-}
-
-.ai-orb-sheen {
-  z-index: 9;
-  top: 8%;
-  left: 16%;
-  width: 48%;
-  height: 19%;
-  background: linear-gradient(180deg, rgba(255,255,255,.82), rgba(225,246,255,.16) 48%, transparent);
-  filter: blur(4px);
-  transform: rotate(-34deg) translateZ(28px);
-  pointer-events: none;
-}
-
-.ai-orb-orbit {
-  pointer-events: none;
-}
-
-.synnex-ai-orb:hover .ai-orb-orbit-one,
-.synnex-ai-orb:focus-visible .ai-orb-orbit-one {
-  filter: drop-shadow(0 0 11px rgba(96, 194, 255, 0.82));
-}
-
-.synnex-ai-orb:hover .ai-orb-orbit-two,
-.synnex-ai-orb:focus-visible .ai-orb-orbit-two {
-  filter: drop-shadow(0 0 10px rgba(177, 153, 255, 0.78));
+@keyframes ai-orb-body-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
 }
 
 @keyframes ai-orb-core-suspension {
@@ -389,19 +276,12 @@
 }
 
 @media (hover: none) {
-  .ai-orb-orbit {
-    opacity: 0.72;
-  }
+  .ai-orb-orbit { opacity: .72; }
 }
 
 @media (max-width: 700px) {
-  .ai-orb-orbit {
-    width: 108%;
-  }
-
-  .ai-orb-orbit-two {
-    width: 92%;
-  }
+  .ai-orb-orbit { width: 108%; }
+  .ai-orb-orbit-two { width: 92%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -410,7 +290,10 @@
   .ai-orb-particle-one,
   .ai-orb-particle-two,
   .ai-orb-particle-three,
+  .ai-orb-body,
   .ai-orb-core-mark {
     animation: none;
   }
+
+  .ai-orb-body { transition: none; }
 }
