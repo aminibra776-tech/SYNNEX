@@ -403,3 +403,15 @@
     transition: none;
   }
 }
+
+
+.ai-panel-status.is-idle {
+  color: #a6b7cb;
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(71, 85, 105, 0.16);
+}
+
+.ai-panel-status.is-idle .ai-status-dot {
+  background: #8293a8;
+  box-shadow: none;
+}
