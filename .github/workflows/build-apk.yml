@@ -28,6 +28,14 @@ jobs:
         with:
           node-version: 24
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check SYNNEX AI Edge Function
+        run: deno check supabase/functions/synnex-ai/index.ts
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
