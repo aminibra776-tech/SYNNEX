@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
       discussionsResult.error,
       repliesResult.error,
       resourcesResult.error,
-    ].find(Boolean);
+    ].find((error) => error !== null);
     if (contextError) {
       console.error("Class context retrieval failed:", contextError.message);
       return json({ error: "SYNNEX AI could not safely load this class workspace. Please try again." }, 503);
