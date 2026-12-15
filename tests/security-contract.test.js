@@ -116,3 +116,14 @@ test('SYNNEX AI loads only bounded, RLS-scoped class context after membership ve
   assert.doesNotMatch(ai, /SUPABASE_SERVICE_ROLE_KEY|service_role/);
   assert.doesNotMatch(ai, /select\("[^"]*(email|file_path|signedUrl)[^"]*"\)/i);
 });
+
+
+test('SYNNEX AI explains its class-context and resource-file boundaries to users', () => {
+  const orb = readFileSync(
+    new URL('../src/components/SynnexAIOrb.jsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(orb, /class announcements, deadlines, discussions, and available resources/);
+  assert.match(orb, /I can see resource details, but not the files themselves/);
+  assert.match(orb, /Class context enabled/);
+});
