@@ -160,7 +160,7 @@ export default function SynnexAIOrb({ classId, studentName }) {
           </div>
 
           <p className="ai-panel-greeting">
-            Hello, {studentName?.trim().split(/\\s+/)[0] || 'there'}! What would you like to learn today?
+            Hello, {studentName?.trim().split(/\s+/)[0] || 'there'}! What would you like to learn today?
           </p>
 
           <div className="ai-chat-transcript" ref={transcriptRef} aria-live="polite" aria-relevant="additions">
