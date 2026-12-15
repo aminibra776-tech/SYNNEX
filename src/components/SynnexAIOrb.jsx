@@ -41,6 +41,8 @@ export default function SynnexAIOrb({ classId, studentName }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const transcriptRef = useRef(null);
+  const dragRef = useRef(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     setMessages([WELCOME_MESSAGE]);
@@ -53,21 +55,56 @@ export default function SynnexAIOrb({ classId, studentName }) {
     if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [messages, sending, open]);
 
-  function handlePointerMove(event) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-
-    const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
-    const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
-    const clamp = (value) => Math.max(-1, Math.min(1, value));
-
-    event.currentTarget.style.setProperty('--orb-pointer-x', `${clamp(x) * 12}deg`);
-    event.currentTarget.style.setProperty('--orb-pointer-y', `${clamp(y) * -12}deg`);
+  function handlePointerDown(event) {
+    if (event.button !== 0) return;
+    const body = event.currentTarget.querySelector('.ai-orb-body');
+    if (!body) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      rotationX: Number(body.dataset.rotationX || 0),
+      rotationY: Number(body.dataset.rotationY || 0),
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
-  function resetPointer(event) {
-    event.currentTarget.style.setProperty('--orb-pointer-x', '0deg');
-    event.currentTarget.style.setProperty('--orb-pointer-y', '0deg');
+  function handlePointerMove(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (Math.abs(deltaX) + Math.abs(deltaY) > 5) drag.moved = true;
+    if (!drag.moved) return;
+
+    const body = event.currentTarget.querySelector('.ai-orb-body');
+    if (!body) return;
+    const rotationX = drag.rotationX + deltaX * 0.7;
+    const rotationY = Math.max(-65, Math.min(65, drag.rotationY - deltaY * 0.7));
+    body.dataset.rotationX = String(rotationX);
+    body.dataset.rotationY = String(rotationY);
+    body.style.setProperty('--orb-drag-rotate-x', `${rotationX}deg`);
+    body.style.setProperty('--orb-drag-rotate-y', `${rotationY}deg`);
+  }
+
+  function handlePointerUp(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    suppressClickRef.current = drag.moved;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleOrbClick(event) {
+    if (suppressClickRef.current) {
+      event.preventDefault();
+      suppressClickRef.current = false;
+      return;
+    }
+    setOpen((value) => !value);
   }
 
   async function handleSubmit(event) {
@@ -118,9 +155,11 @@ export default function SynnexAIOrb({ classId, studentName }) {
         aria-label={open ? 'Close SYNNEX AI panel' : 'Open SYNNEX AI panel'}
         aria-expanded={open}
         aria-controls="synnex-ai-panel"
-        onClick={() => setOpen((value) => !value)}
+        onClick={handleOrbClick}
+        onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerLeave={resetPointer}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
       >
         <span className="ai-orb-halo ai-orb-halo-one" aria-hidden="true" />
         <span className="ai-orb-halo ai-orb-halo-two" aria-hidden="true" />
