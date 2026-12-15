@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
+import './SynnexAIOrb.css';
 
 const STUDY_ACTIONS = [
   {
@@ -53,12 +54,15 @@ export default function SynnexAIOrb({ classId }) {
   }, [messages, sending, open]);
 
   function handlePointerMove(event) {
-    if (event.pointerType === 'touch') return;
     const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+
     const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
     const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
-    event.currentTarget.style.setProperty('--orb-pointer-x', `${x * 9}deg`);
-    event.currentTarget.style.setProperty('--orb-pointer-y', `${y * -9}deg`);
+    const clamp = (value) => Math.max(-1, Math.min(1, value));
+
+    event.currentTarget.style.setProperty('--orb-pointer-x', `${clamp(x) * 12}deg`);
+    event.currentTarget.style.setProperty('--orb-pointer-y', `${clamp(y) * -12}deg`);
   }
 
   function resetPointer(event) {
@@ -120,7 +124,14 @@ export default function SynnexAIOrb({ classId }) {
       >
         <span className="ai-orb-halo ai-orb-halo-one" aria-hidden="true" />
         <span className="ai-orb-halo ai-orb-halo-two" aria-hidden="true" />
+        <span className="ai-orb-orbit ai-orb-orbit-one" aria-hidden="true" />
+        <span className="ai-orb-orbit ai-orb-orbit-two" aria-hidden="true" />
         <span className="ai-orb-body" aria-hidden="true">
+          <span className="ai-orb-glass-layer" />
+          <span className="ai-orb-atmosphere" />
+          <span className="ai-orb-particle ai-orb-particle-one" />
+          <span className="ai-orb-particle ai-orb-particle-two" />
+          <span className="ai-orb-particle ai-orb-particle-three" />
           <span className="ai-orb-sheen" />
           <span className="ai-orb-contour ai-orb-contour-one" />
           <span className="ai-orb-contour ai-orb-contour-two" />
