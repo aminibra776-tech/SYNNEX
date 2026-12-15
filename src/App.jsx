@@ -4,7 +4,6 @@ import './App.css';
 import UrgentBroadcastBanner from './components/UrgentBroadcastBanner';
 import SynnexAIOrb from './components/SynnexAIOrb';
 const NAV_ITEMS = [
-  { id: 'home', label: 'Home' },
   { id: 'announcements', label: 'Announcements' },
   { id: 'discussions', label: 'Class Discussions' },
   { id: 'deadlines', label: 'Academic Deadlines' },
@@ -1152,15 +1151,8 @@ const [expiryHours, setExpiryHours] = useState(24);
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
-              className={`nav-btn ${item.id === 'home' ? (!workspaceOpen ? 'active' : '') : (workspaceOpen && activeTab === item.id ? 'active' : '')}`}
-              onClick={() => {
-                if (item.id === 'home') {
-                  setWorkspaceOpen(false);
-                } else {
-                  setActiveTab(item.id);
-                  setWorkspaceOpen(true);
-                }
-              }}
+              className={`nav-btn ${activeTab === item.id ? 'active' : ''}`}
+              onClick={() => setActiveTab(item.id)}
             >
               <span>{item.label}</span>
               {item.id === 'members' && canModerate && pendingMembers.length > 0 && (
@@ -1261,42 +1253,54 @@ const [expiryHours, setExpiryHours] = useState(24);
             userRole={role}
           />
           {!workspaceOpen ? (
-            <section className="hub-screen dashboard-home" aria-label="SYNNEX home dashboard">
-              <div className="hub-heading dashboard-heading">
-                <span className="eyebrow">YOUR LEARNING SPACE</span>
-                <h1>Learn. Explore. Excel.</h1>
-                <p>
-                  {currentClass?.name}
-                  {currentInstitution?.name ? ` · ${currentInstitution.name}` : ''}
-                </p>
+            <section className="hub-screen" aria-label="SYNNEX workspace hub">
+              <div className="hub-heading">
+                <span className="eyebrow">YOUR CLASS, CONNECTED</span>
+                <h1>Welcome to your space.</h1>
+                <p>Choose a workspace to continue with {currentClass?.name}.</p>
               </div>
 
-              <SynnexAIOrb
-                classId={currentClass?.id}
-                studentName={profile?.full_name}
-              />
+              <div className="orbital-hub">
+                <div className="hub-orbit hub-orbit-one" aria-hidden="true" />
+                <div className="hub-orbit hub-orbit-two" aria-hidden="true" />
+                <div className="hub-core" aria-label="SYNNEX Core">
+                  <span className="core-mark">S</span>
+                  <strong>SYNNEX</strong>
+                  <small>CLASS CORE</small>
+                </div>
 
-              <div className="dashboard-quick-actions" aria-label="Class workspaces">
-                <button type="button" className="quick-action-card" onClick={() => { setActiveTab('announcements'); setWorkspaceOpen(true); }}>
-                  <span className="quick-action-icon" aria-hidden="true">01</span>
-                  <span className="quick-action-copy"><strong>Announcements</strong><small>Official class updates</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="quick-action-card" onClick={() => { setActiveTab('discussions'); setWorkspaceOpen(true); }}>
-                  <span className="quick-action-icon" aria-hidden="true">02</span>
-                  <span className="quick-action-copy"><strong>Class Discussions</strong><small>Questions and replies</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="quick-action-card" onClick={() => { setActiveTab('deadlines'); setWorkspaceOpen(true); }}>
-                  <span className="quick-action-icon" aria-hidden="true">03</span>
-                  <span className="quick-action-copy"><strong>Academic Deadlines</strong><small>Stay ahead of due dates</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">›</span>
-                </button>
-                <button type="button" className="quick-action-card" onClick={() => { setActiveTab('resources'); setWorkspaceOpen(true); }}>
-                  <span className="quick-action-icon" aria-hidden="true">04</span>
-                  <span className="quick-action-copy"><strong>Notes &amp; Past Papers</strong><small>Your shared study vault</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">›</span>
-                </button>
+                <div className="hub-bubbles">
+                  <button type="button" className="hub-bubble bubble-announcements" onClick={() => { setActiveTab('announcements'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">01</span>
+                    <strong>Announcements</strong>
+                    <small>Official class updates</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-discussions" onClick={() => { setActiveTab('discussions'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">02</span>
+                    <strong>Class Discussions</strong>
+                    <small>Questions &amp; replies</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-deadlines" onClick={() => { setActiveTab('deadlines'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">03</span>
+                    <strong>Academic Deadlines</strong>
+                    <small>Keep dates in view</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-resources" onClick={() => { setActiveTab('resources'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">04</span>
+                    <strong>Notes &amp; Past Papers</strong>
+                    <small>Shared study vault</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-members" onClick={() => { setActiveTab('members'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">05</span>
+                    <strong>Class Access &amp; Roles</strong>
+                    <small>People &amp; permissions</small>
+                  </button>
+                  <button type="button" className="hub-bubble bubble-storage" onClick={() => { setActiveTab('resources'); setWorkspaceOpen(true); }}>
+                    <span className="bubble-index">06</span>
+                    <strong>Class Storage</strong>
+                    <small>{usedMB} MB of 1 GB used</small>
+                  </button>
+                </div>
               </div>
 
               <div className="hub-footnote">
@@ -1305,6 +1309,8 @@ const [expiryHours, setExpiryHours] = useState(24);
                 <span className="hub-footnote-divider">•</span>
                 <span>{usedMB} MB / 1024 MB storage used</span>
               </div>
+
+              <SynnexAIOrb classId={currentClass?.id} />
             </section>
           ) : (
             <>
