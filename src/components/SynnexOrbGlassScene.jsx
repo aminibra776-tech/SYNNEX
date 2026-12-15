@@ -109,7 +109,11 @@ export default function SynnexOrbGlassScene() {
       powerPreference: 'low-power',
       premultipliedAlpha: false,
     });
-    if (!gl) return undefined;
+    if (!gl) {
+      const body = canvas.parentElement;
+      if (body) body.dataset.webglFallback = 'true';
+      return undefined;
+    }
 
     const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
@@ -168,7 +172,7 @@ export default function SynnexOrbGlassScene() {
 
     const timeLocation = gl.getUniformLocation(program, 'uTime');
     const rotationLocation = gl.getUniformLocation(program, 'uRotation');
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     let frame = 0;
     let lastFrame = 0;
     let elapsed = 0;
