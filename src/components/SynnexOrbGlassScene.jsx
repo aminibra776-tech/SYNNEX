@@ -28,7 +28,7 @@ void main() {
   vNormal = normalize(rotateOrb(aNormal));
   vPosition = p;
   vLight = normalize(vec3(-0.48 + sin(uTime * 0.18) * 0.08, 0.72, 0.58));
-  gl_Position = vec4(p.xy * 0.96, p.z * 0.35, 1.0);
+  gl_Position = vec4(p.xy * 0.96, -p.z * 0.35, 1.0);
 }`;
 
 const FRAGMENT_SHADER = `
