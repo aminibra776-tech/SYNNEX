@@ -1,6 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
+const STUDY_ACTIONS = [
+  {
+    label: 'Teach a lesson',
+    prompt: 'Teach me [topic] from the foundations. Include learning objectives, a clear explanation, a worked example, a recap, and practice questions.',
+  },
+  {
+    label: 'Quiz me',
+    prompt: 'Quiz me on [topic] one question at a time. Wait for my answer, then mark it and explain anything I get wrong.',
+  },
+  {
+    label: 'Explain simply',
+    prompt: 'Explain [topic] in simple language first, then build up to the correct technical explanation with an example.',
+  },
+  {
+    label: 'Exam practice',
+    prompt: 'Create an exam-style practice test on [topic] with marks. Give me the questions first and wait for my attempt before showing a marking guide.',
+  },
+  {
+    label: 'Revision notes',
+    prompt: 'Create structured revision notes for [topic], including key definitions, processes, formulas where relevant, common mistakes, and a short recap.',
+  },
+  {
+    label: 'Mark my answer',
+    prompt: 'Mark my answer to this question: [paste the question and my answer]. Show what is correct, what is missing, and how I can improve it.',
+  },
+];
+
 const WELCOME_MESSAGE = {
   role: 'assistant',
   content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. I can see resource details, but not the files themselves.",
@@ -136,6 +163,23 @@ export default function SynnexAIOrb({ classId }) {
                 <p className="ai-typing-indicator">Thinking<span>.</span><span>.</span><span>.</span></p>
               </div>
             )}
+          </div>
+
+          <div className="ai-study-tools" aria-label="Study tools">
+            <span className="ai-study-tools-label">STUDY TOOLS</span>
+            <div className="ai-study-actions">
+              {STUDY_ACTIONS.map((action) => (
+                <button
+                  className="ai-study-action"
+                  key={action.label}
+                  type="button"
+                  disabled={sending || !classId}
+                  onClick={() => setDraft(action.prompt)}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {error && <p className="ai-chat-error" role="alert">{error}</p>}
