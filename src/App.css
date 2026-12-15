@@ -1405,7 +1405,9 @@ select:focus-visible {
   padding: 1.25rem;
   border: 1px solid rgba(116, 183, 239, 0.24);
   border-radius: 18px;
-  background: linear-gradient(145deg, rgba(14, 31, 54, 0.96), rgba(7, 15, 29, 0.98));
+  background: linear-gradient(145deg, rgba(14, 31, 54, 0.68), rgba(7, 15, 29, 0.72));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.34), 0 0 34px rgba(42, 133, 220, 0.1);
   animation: ai-panel-enter 260ms ease both;
 }
@@ -1595,4 +1597,9 @@ select:focus-visible {
     font-size: clamp(0.82rem, 4.6vw, 1.55rem);
     letter-spacing: 0.075em;
   }
+}
+
+/* Keep the founder mark visible through the open AI panel without covering its controls. */
+.hub-screen:has(.synnex-ai-panel) .sora-watermark {
+  color: rgba(133, 177, 231, 0.46);
 }
