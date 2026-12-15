@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
         createdAt: clip(item.created_at, 40),
       })),
     };
-    const classContextText = JSON.stringify(classContext).slice(0, 14000);
+    const classContextText = JSON.stringify(classContext);
 
     const contents = [];
     for (const message of messages) {
