@@ -13,8 +13,9 @@ The **Synnex 2.0 interface** adds an animated orbital workspace hub, class switc
 - **Class provisioning:** authenticated RPC functions create a class and its initial representative membership atomically. Joining requires redeeming an invite code.
 - **Storage:** objects are isolated by class UUID and protected by Storage RLS. A server-side quota check enforces a 1 GiB class cap.
 - **Content integrity:** announcement, discussion, reply and resource uploader labels are derived from the authenticated database identity, not trusted from client input.
+- **SYNNEX AI:** a Supabase Edge Function verifies the signed-in user and approved class membership, then reads a bounded snapshot of that class's announcements, deadlines, discussions, replies and resource metadata through the caller's JWT so existing Postgres RLS policies remain in force. Gemini receives this read-only context; uploaded resource file contents are not included.
 
-The browser/mobile client uses only the Supabase publishable key. Never place a Supabase secret or service-role key in Vite variables or Android assets.
+The browser/mobile client uses only the Supabase publishable key. Never place a Supabase secret or service-role key in Vite variables or Android assets. Store `GEMINI_API_KEY` only as a Supabase Edge Function secret, never in browser code, Vite variables, GitHub source files or Android assets.
 
 ## Local development
 
