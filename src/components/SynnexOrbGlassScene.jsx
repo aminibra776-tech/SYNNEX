@@ -4,13 +4,28 @@ const VERTEX_SHADER = `
 attribute vec3 aPosition;
 attribute vec3 aNormal;
 uniform float uTime;
+uniform vec2 uRotation;
 varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec3 vLight;
+vec3 rotateOrb(vec3 value) {
+  float rx = radians(uRotation.y);
+  float ry = radians(uRotation.x);
+  vec3 rotatedX = vec3(
+    value.x,
+    value.y * cos(rx) - value.z * sin(rx),
+    value.y * sin(rx) + value.z * cos(rx)
+  );
+  return vec3(
+    rotatedX.x * cos(ry) + rotatedX.z * sin(ry),
+    rotatedX.y,
+    -rotatedX.x * sin(ry) + rotatedX.z * cos(ry)
+  );
+}
 void main() {
   float drift = sin(uTime * 0.22) * 0.012;
-  vec3 p = aPosition * (1.0 + drift);
-  vNormal = normalize(aNormal);
+  vec3 p = rotateOrb(aPosition) * (1.0 + drift);
+  vNormal = normalize(rotateOrb(aNormal));
   vPosition = p;
   vLight = normalize(vec3(-0.48 + sin(uTime * 0.18) * 0.08, 0.72, 0.58));
   gl_Position = vec4(p.xy * 0.96, p.z * 0.35, 1.0);
@@ -133,6 +148,7 @@ export default function SynnexOrbGlassScene() {
     gl.vertexAttribPointer(normalLocation, 3, gl.FLOAT, false, 0, 0);
 
     const timeLocation = gl.getUniformLocation(program, 'uTime');
+    const rotationLocation = gl.getUniformLocation(program, 'uRotation');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0;
     let lastFrame = 0;
@@ -168,6 +184,10 @@ export default function SynnexOrbGlassScene() {
       gl.depthFunc(gl.LEQUAL);
       gl.useProgram(program);
       gl.uniform1f(timeLocation, elapsed);
+      const body = canvas.parentElement;
+      const rotationX = Number.parseFloat(body?.style.getPropertyValue('--orb-drag-rotate-x')) || 0;
+      const rotationY = Number.parseFloat(body?.style.getPropertyValue('--orb-drag-rotate-y')) || 0;
+      gl.uniform2f(rotationLocation, rotationX, rotationY);
       gl.drawArrays(gl.TRIANGLES, 0, sphere.count);
       if (!reducedMotion) frame = window.requestAnimationFrame(draw);
     };
