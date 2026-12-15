@@ -1815,3 +1815,38 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Re-enable the established class navigation as the dashboard's left rail. */
+.sidebar {
+  display: flex;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    gap: 0.75rem;
+  }
+
+  .sidebar .hierarchy-card {
+    max-width: 100%;
+  }
+
+  .sidebar .nav-list {
+    flex-direction: row;
+    flex: 0 0 auto;
+    overflow-x: auto;
+    padding: 0.15rem 0 0.55rem;
+    scrollbar-width: thin;
+  }
+
+  .sidebar .nav-btn {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .sidebar .storage-box {
+    margin-top: 0.25rem;
+  }
+}
