@@ -66,6 +66,8 @@ export default function SynnexAIOrb({ classId }) {
       startY: event.clientY,
       rotationX: Number(body.dataset.rotationX || 0),
       rotationY: Number(body.dataset.rotationY || 0),
+      lastDeltaX: 0,
+      lastDeltaY: 0,
       moved: false,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -81,18 +83,29 @@ export default function SynnexAIOrb({ classId }) {
 
     const body = event.currentTarget.querySelector('.ai-orb-body');
     if (!body) return;
-    const rotationX = drag.rotationX + deltaX * 0.7;
-    const rotationY = drag.rotationY - deltaY * 0.7;
+    const rotationX = ((drag.rotationX + deltaX * 0.7) % 360 + 360) % 360;
+    const rotationY = ((drag.rotationY - deltaY * 0.7) % 360 + 360) % 360;
+    const stepX = deltaX - drag.lastDeltaX;
+    const stepY = deltaY - drag.lastDeltaY;
+    drag.lastDeltaX = deltaX;
+    drag.lastDeltaY = deltaY;
+    const wobbleX = Math.max(-8, Math.min(8, stepY * -0.8));
+    const wobbleY = Math.max(-8, Math.min(8, stepX * 0.8));
     body.dataset.rotationX = String(rotationX);
     body.dataset.rotationY = String(rotationY);
     body.style.setProperty('--orb-drag-rotate-x', `${rotationX}deg`);
     body.style.setProperty('--orb-drag-rotate-y', `${rotationY}deg`);
+    body.style.setProperty('--orb-mark-wobble-x', `${wobbleX}deg`);
+    body.style.setProperty('--orb-mark-wobble-y', `${wobbleY}deg`);
   }
 
   function handlePointerUp(event) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     suppressClickRef.current = drag.moved;
+    const body = event.currentTarget.querySelector('.ai-orb-body');
+    body?.style.setProperty('--orb-mark-wobble-x', '0deg');
+    body?.style.setProperty('--orb-mark-wobble-y', '0deg');
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
