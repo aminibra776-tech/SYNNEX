@@ -354,3 +354,73 @@
     transition: none;
   }
 }
+
+/* Real WebGL sphere mesh: the canvas supplies spherical depth and view-dependent glass lighting. */
+.ai-orb-body {
+  position: relative;
+  background: transparent;
+  box-shadow:
+    0 0 38px rgba(53, 165, 255, 0.22),
+    0 18px 42px rgba(0, 0, 0, 0.24);
+  transform-style: preserve-3d;
+}
+
+.ai-orb-webgl-glass {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ai-orb-atmosphere {
+  z-index: 3;
+}
+
+.ai-orb-particle {
+  z-index: 4;
+}
+
+.ai-orb-contour {
+  z-index: 5;
+}
+
+.ai-orb-core-mark {
+  z-index: 6;
+  position: relative;
+  transform: translateZ(24px);
+  animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
+}
+
+.ai-orb-body::before {
+  z-index: 7;
+  pointer-events: none;
+}
+
+.ai-orb-body::after {
+  z-index: 1;
+}
+
+.ai-orb-glass-layer {
+  z-index: 8;
+  pointer-events: none;
+}
+
+.ai-orb-sheen {
+  z-index: 9;
+  pointer-events: none;
+}
+
+@keyframes ai-orb-core-suspension {
+  0%, 100% { translate: 0 0; rotate: -1deg; }
+  50% { translate: 0 -3px; rotate: 1deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-core-mark {
+    animation: none;
+  }
+}
