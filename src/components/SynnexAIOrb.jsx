@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient';
 
 const WELCOME_MESSAGE = {
   role: 'assistant',
-  content: "I'm SYNNEX AI. Ask me to explain a topic, work through a problem, prepare revision questions, or help organise your studies.",
+  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. I can see resource details, but not the files themselves.",
 };
 
 export default function SynnexAIOrb({ classId }) {
@@ -155,7 +155,7 @@ export default function SynnexAIOrb({ classId }) {
               {sending ? '...' : 'Send'}
             </button>
           </form>
-          <div className="ai-chat-footnote">Gemini-powered · Class access verified · Check important answers</div>
+          <div className="ai-chat-footnote">Gemini-powered · Class context enabled · Check important answers</div>
         </div>
       )}
     </section>
