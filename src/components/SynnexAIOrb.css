@@ -172,9 +172,10 @@
     0 0 34px rgba(91,176,255,.52);
   transform:
     translateZ(32px)
-    rotateX(var(--orb-drag-rotate-y, 0deg))
-    rotateY(var(--orb-drag-rotate-x, 0deg));
+    rotateX(calc(var(--orb-drag-rotate-y, 0deg) * .8 + var(--orb-mark-wobble-x, 0deg)))
+    rotateY(calc(var(--orb-drag-rotate-x, 0deg) * .8 + var(--orb-mark-wobble-y, 0deg)));
   transform-style: preserve-3d;
+  transition: transform 140ms ease-out;
   animation: ai-orb-core-suspension 6.5s ease-in-out infinite;
 }
 
