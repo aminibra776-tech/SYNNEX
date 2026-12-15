@@ -9,8 +9,8 @@ varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec3 vLight;
 vec3 rotateOrb(vec3 value) {
-  float rx = radians(uRotation.y);
-  float ry = radians(uRotation.x);
+  float rx = radians(uRotation.y) + uTime * 0.035;
+  float ry = radians(uRotation.x) + sin(uTime * 0.2) * 0.045;
   vec3 rotatedX = vec3(
     value.x,
     value.y * cos(rx) - value.z * sin(rx),
@@ -113,10 +113,22 @@ export default function SynnexOrbGlassScene() {
 
     const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-    if (!vertexShader || !fragmentShader) return undefined;
+    if (!vertexShader || !fragmentShader) {
+      if (vertexShader) gl.deleteShader(vertexShader);
+      if (fragmentShader) gl.deleteShader(fragmentShader);
+      const body = canvas.parentElement;
+      if (body) body.dataset.webglFallback = 'true';
+      return undefined;
+    }
 
     const program = gl.createProgram();
-    if (!program) return undefined;
+    if (!program) {
+      gl.deleteShader(vertexShader);
+      gl.deleteShader(fragmentShader);
+      const body = canvas.parentElement;
+      if (body) body.dataset.webglFallback = 'true';
+      return undefined;
+    }
     gl.attachShader(program, vertexShader);
     gl.attachShader(program, fragmentShader);
     gl.linkProgram(program);
@@ -124,14 +136,21 @@ export default function SynnexOrbGlassScene() {
     gl.deleteShader(fragmentShader);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       gl.deleteProgram(program);
+      const body = canvas.parentElement;
+      if (body) body.dataset.webglFallback = 'true';
       return undefined;
     }
 
+    const body = canvas.parentElement;
+    if (body) delete body.dataset.webglFallback;
     const sphere = createSphere();
     const positionBuffer = gl.createBuffer();
     const normalBuffer = gl.createBuffer();
     if (!positionBuffer || !normalBuffer) {
+      if (positionBuffer) gl.deleteBuffer(positionBuffer);
+      if (normalBuffer) gl.deleteBuffer(normalBuffer);
       gl.deleteProgram(program);
+      if (body) body.dataset.webglFallback = 'true';
       return undefined;
     }
 
@@ -169,7 +188,7 @@ export default function SynnexOrbGlassScene() {
 
     const draw = (timestamp) => {
       if (disposed) return;
-      if (!reducedMotion && timestamp - lastFrame < 32) {
+      if (timestamp - lastFrame < 32) {
         frame = window.requestAnimationFrame(draw);
         return;
       }
@@ -189,7 +208,7 @@ export default function SynnexOrbGlassScene() {
       const rotationY = Number.parseFloat(body?.style.getPropertyValue('--orb-drag-rotate-y')) || 0;
       gl.uniform2f(rotationLocation, rotationX, rotationY);
       gl.drawArrays(gl.TRIANGLES, 0, sphere.count);
-      if (!reducedMotion) frame = window.requestAnimationFrame(draw);
+      frame = window.requestAnimationFrame(draw);
     };
 
     const observer = typeof ResizeObserver !== 'undefined'
@@ -202,6 +221,7 @@ export default function SynnexOrbGlassScene() {
       disposed = true;
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
+      if (body) delete body.dataset.webglFallback;
       gl.deleteBuffer(positionBuffer);
       gl.deleteBuffer(normalBuffer);
       gl.deleteProgram(program);
