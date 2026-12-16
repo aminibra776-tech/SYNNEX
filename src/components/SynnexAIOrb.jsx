@@ -32,39 +32,28 @@ const STUDY_ACTIONS = [
 
 const WELCOME_MESSAGE = {
   role: 'assistant',
-  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. You can also attach a photo or supported file for analysis.",
+  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. I can see resource details, but not the files themselves.",
 };
 
 export default function SynnexAIOrb({ classId }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [draft, setDraft] = useState('');
-  const [attachment, setAttachment] = useState(null);
-  const [attachmentError, setAttachmentError] = useState('');
-  const [copiedMessage, setCopiedMessage] = useState(-1);
-  const fileInputRef = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const transcriptRef = useRef(null);
-  const latestAssistantRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
 
   useEffect(() => {
     setMessages([WELCOME_MESSAGE]);
     setDraft('');
-    setAttachment(null);
-    setAttachmentError('');
     setError('');
   }, [classId]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
-    if (transcript && latestAssistantRef.current) {
-      const transcriptTop = transcript.getBoundingClientRect().top;
-      const responseTop = latestAssistantRef.current.getBoundingClientRect().top;
-      transcript.scrollTop += responseTop - transcriptTop;
-    }
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [messages, sending, open]);
 
   function handlePointerDown(event) {
@@ -145,51 +134,14 @@ export default function SynnexAIOrb({ classId }) {
     setOpen((value) => !value);
   }
 
-  async function copyResponse(text, index) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedMessage(index);
-      window.setTimeout(() => setCopiedMessage(-1), 1600);
-    } catch {
-      setError('Could not copy this response.');
-    }
-  }
-
   async function handleSubmit(event) {
     event.preventDefault();
     const content = draft.trim();
-    if ((!content && !attachment) || sending || !classId) return;
+    if (!content || sending || !classId) return;
 
-    let attachmentPayload = null;
-    if (attachment) {
-      try {
-        if (attachment.size > 5 * 1024 * 1024) throw new Error('Files must be 5 MB or smaller.');
-        if (['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'].includes(attachment.type)) {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(new Error('Could not read the selected file.'));
-            reader.readAsDataURL(attachment);
-          });
-          attachmentPayload = { name: attachment.name, mimeType: attachment.type, data: String(dataUrl).split(',')[1] };
-        } else if (['text/plain', 'text/markdown', 'text/csv'].includes(attachment.type) || /\.(txt|md|csv)$/i.test(attachment.name)) {
-          const text = await attachment.text();
-          if (text.length > 30000) throw new Error('Text files must contain 30,000 characters or fewer.');
-          attachmentPayload = { name: attachment.name, mimeType: 'text/plain', text };
-        } else {
-          throw new Error('Supported files: images, PDF, TXT, Markdown and CSV.');
-        }
-      } catch (fileError) {
-        setAttachmentError(fileError.message || 'Unable to read this file.');
-        return;
-      }
-    }
-    const messageContent = content || (attachment ? `Please analyse the attached file: ${attachment.name}` : '');
-    const nextMessages = [...messages, { role: 'user', content: messageContent, attachments: attachmentPayload ? [attachmentPayload] : [] }];
+    const nextMessages = [...messages, { role: 'user', content }];
     setMessages(nextMessages);
     setDraft('');
-    setAttachment(null);
-    setAttachmentError('');
     setError('');
     setSending(true);
 
@@ -197,11 +149,7 @@ export default function SynnexAIOrb({ classId }) {
       const conversation = nextMessages
         .filter((message) => message !== WELCOME_MESSAGE)
         .slice(-12)
-        .map((message, index, recent) => ({
-          role: message.role,
-          content: message.content,
-          ...(index === recent.length - 1 && message.attachments?.length ? { attachments: message.attachments } : {}),
-        }));
+        .map(({ role, content: text }) => ({ role, content: text }));
       const { data, error: invokeError } = await supabase.functions.invoke('synnex-ai', {
         body: { classId, messages: conversation },
       });
@@ -282,12 +230,9 @@ export default function SynnexAIOrb({ classId }) {
               <div
                 className={`ai-chat-message ${message.role === 'user' ? 'is-user' : 'is-assistant'}`}
                 key={`${message.role}-${index}`}
-                ref={message.role === 'assistant' && index === messages.length - 1 ? latestAssistantRef : undefined}
               >
                 <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
                 <p>{message.content}</p>
-                {message.attachments?.map((file) => <span className="ai-chat-attachment-label" key={file.name}>📎 {file.name}</span>)}
-                {message.role === 'assistant' && <button className="ai-chat-copy" type="button" onClick={() => copyResponse(message.content, index)}>{copiedMessage === index ? 'Copied' : 'Copy response'}</button>}
               </div>
             ))}
             {sending && (
@@ -316,27 +261,23 @@ export default function SynnexAIOrb({ classId }) {
           </div>
 
           {error && <p className="ai-chat-error" role="alert">{error}</p>}
-          {attachmentError && <p className="ai-chat-error" role="alert">{attachmentError}</p>}
           {!classId && <p className="ai-chat-error">Choose an approved class to use SYNNEX AI.</p>}
 
           <form className="ai-chat-form" onSubmit={handleSubmit}>
-            <input ref={fileInputRef} className="ai-chat-file-input" type="file" accept="image/*,application/pdf,.txt,.md,.csv" onChange={(event) => { setAttachment(event.target.files?.[0] || null); setAttachmentError(''); event.target.value = ''; }} />
-            <button className="ai-chat-attach" type="button" onClick={() => fileInputRef.current?.click()} disabled={sending || !classId}>+ Add photo or file</button>
-            {attachment && <button className="ai-chat-file-chip" type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">📎 {attachment.name} ×</button>}
-            <textarea
+            <input
               className="ai-chat-input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask SYNNEX AI anything..."
               aria-label="Message SYNNEX AI"
               maxLength={4000}
-              rows={2}
               disabled={sending || !classId}
             />
-            <button className="ai-chat-send" type="submit" disabled={sending || !classId || (!draft.trim() && !attachment)}>
+            <button className="ai-chat-send" type="submit" disabled={sending || !classId || !draft.trim()}>
               {sending ? '...' : 'Send'}
             </button>
           </form>
+          <div className="ai-chat-footnote">Gemini-powered · Class context enabled · Check important answers</div>
         </div>
       )}
     </section>
