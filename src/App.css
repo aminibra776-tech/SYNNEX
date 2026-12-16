@@ -1666,3 +1666,146 @@ select:focus-visible {
 .bubble-index {
   color: var(--brand-pink);
 }
+
+
+/* SYNNEX AI panel: viewport-owned layout, independent of dashboard transforms. */
+body.synnex-ai-open { overflow: hidden; }
+body.synnex-ai-open .synnex-ai-panel {
+  position: fixed;
+  z-index: 90;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1120px, calc(100vw - 24px));
+  height: calc(100dvh - 84px);
+  max-height: calc(100dvh - 84px);
+  min-height: 0;
+  margin: 0;
+  padding: clamp(14px, 2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(142,190,238,.32);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(12,29,53,.985), rgba(5,13,27,.99));
+  box-shadow: 0 28px 90px rgba(0,0,0,.58), 0 0 42px rgba(42,133,220,.14);
+}
+body.synnex-ai-open .synnex-ai-panel-heading,
+body.synnex-ai-open .ai-study-tools,
+body.synnex-ai-open .ai-chat-form { flex: 0 0 auto; }
+body.synnex-ai-open .ai-chat-transcript {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin-top: 14px;
+  padding: 6px 6px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scroll-behavior: auto;
+}
+body.synnex-ai-open .ai-chat-message { max-width: min(88%, 900px); }
+body.synnex-ai-open .ai-chat-message p {
+  font-size: clamp(.9rem, 1.05vw, 1rem);
+  line-height: 1.7;
+}
+body.synnex-ai-open .ai-study-tools { margin: 10px 0 8px; }
+body.synnex-ai-open .ai-study-actions { gap: 7px; }
+body.synnex-ai-open .ai-study-action { min-height: 36px; padding: 7px 11px; font-size: .76rem; }
+body.synnex-ai-open .ai-chat-form {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 9px;
+  border: 1px solid rgba(119,161,207,.28);
+  border-radius: 15px;
+  background: rgba(3,12,26,.72);
+}
+body.synnex-ai-open .ai-chat-file-input { display: none; }
+body.synnex-ai-open .ai-chat-attach,
+body.synnex-ai-open .ai-chat-file-chip {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid rgba(137,183,229,.3);
+  border-radius: 10px;
+  color: #c9e4ff;
+  background: rgba(49,104,160,.2);
+  font: inherit;
+  font-size: .76rem;
+  cursor: pointer;
+}
+body.synnex-ai-open .ai-chat-file-chip {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.synnex-ai-open .ai-chat-input {
+  flex: 1 1 calc(100% - 90px);
+  min-width: 0;
+  min-height: 62px;
+  max-height: 180px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid rgba(119,161,207,.25);
+  border-radius: 11px;
+  color: #eaf5ff;
+  background: rgba(3,12,26,.72);
+  font: inherit;
+  font-size: .95rem;
+  line-height: 1.5;
+}
+body.synnex-ai-open .ai-chat-send { min-width: 78px; min-height: 46px; }
+body.synnex-ai-open .ai-chat-error { flex: 0 0 100%; margin: 3px 0; }
+body.synnex-ai-open .ai-chat-footnote { display: none; }
+body.synnex-ai-open .ai-chat-attachment-label {
+  display: inline-block;
+  margin-top: 5px;
+  color: #a9c9e9;
+  font-size: .75rem;
+}
+body.synnex-ai-open .sora-watermark {
+  position: fixed;
+  z-index: 100;
+  top: auto;
+  bottom: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  color: rgba(164,196,239,.78);
+  font-size: clamp(.62rem, 1vw, .85rem);
+  letter-spacing: .14em;
+  text-shadow: 0 2px 12px rgba(0,0,0,.95);
+}
+@media (max-width: 700px) {
+  body.synnex-ai-open .synnex-ai-panel {
+    top: 8px;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 72px);
+    max-height: calc(100dvh - 72px);
+    padding: 12px;
+    border-radius: 16px;
+  }
+  body.synnex-ai-open .synnex-ai-panel h2 { font-size: 1.08rem; }
+  body.synnex-ai-open .ai-chat-transcript { margin-top: 10px; padding: 4px 2px 12px; }
+  body.synnex-ai-open .ai-chat-message { max-width: 96%; padding: 12px; }
+  body.synnex-ai-open .ai-chat-message p { font-size: .9rem; line-height: 1.62; }
+  body.synnex-ai-open .ai-study-tools { margin: 7px 0 6px; }
+  body.synnex-ai-open .ai-study-actions { gap: 5px; }
+  body.synnex-ai-open .ai-study-action { min-height: 32px; padding: 6px 8px; font-size: .68rem; }
+  body.synnex-ai-open .ai-chat-form { gap: 6px; padding: 7px; }
+  body.synnex-ai-open .ai-chat-attach { min-height: 34px; font-size: .72rem; }
+  body.synnex-ai-open .ai-chat-input { min-height: 54px; max-height: 120px; font-size: .9rem; }
+  body.synnex-ai-open .ai-chat-send { min-width: 64px; min-height: 44px; }
+  body.synnex-ai-open .sora-watermark { bottom: 8px; font-size: .62rem; letter-spacing: .1em; }
+}
+@media (max-height: 620px) {
+  body.synnex-ai-open .synnex-ai-panel { height: calc(100dvh - 64px); max-height: calc(100dvh - 64px); }
+  body.synnex-ai-open .ai-study-tools { margin: 4px 0; }
+  body.synnex-ai-open .ai-study-actions { gap: 4px; }
+  body.synnex-ai-open .ai-study-action { min-height: 28px; padding: 4px 7px; }
+}
