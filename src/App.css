@@ -1822,7 +1822,7 @@ body.synnex-ai-open .sora-watermark {
   inset: auto;
   z-index: 6;
   flex: 0 0 auto;
-  width: min( min(100% - 2rem, 900px), 900px);
+  width: min(calc(100% - 2rem), 900px);
   max-width: 900px;
   max-height: none;
   margin: 3.8rem auto 0;
