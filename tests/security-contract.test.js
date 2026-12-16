@@ -125,7 +125,8 @@ test('SYNNEX AI explains its class-context and resource-file boundaries to users
   );
   assert.match(orb, /class announcements, deadlines, discussions, and available resources/);
   assert.match(orb, /I can see resource details, but not the files themselves/);
-  assert.match(orb, /Class context enabled/);
+  assert.doesNotMatch(orb, /Gemini-powered|Class context enabled/);
+  assert.match(orb, /\+ Add photo or file/);
 });
 
 
