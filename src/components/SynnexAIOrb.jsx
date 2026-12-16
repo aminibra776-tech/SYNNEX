@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { supabase } from '../supabaseClient';
 import './SynnexAIOrb.css';
 import SynnexOrbGlassScene from './SynnexOrbGlassScene';
@@ -251,7 +250,7 @@ export default function SynnexAIOrb({ classId }) {
         <span className="ai-orb-caption">{open ? 'CORE ACTIVE' : 'TAP TO ACTIVATE'}</span>
       </button>
 
-      {open && createPortal(
+      {open && (
         <div className="synnex-ai-panel" id="synnex-ai-panel" role="dialog" aria-modal="true" aria-label="SYNNEX AI conversation">
           <div className="synnex-ai-panel-heading">
             <div>
@@ -328,7 +327,7 @@ export default function SynnexAIOrb({ classId }) {
             </button>
           </form>
         </div>
-      , document.body)}
+      )}
     </section>
   );
 }
