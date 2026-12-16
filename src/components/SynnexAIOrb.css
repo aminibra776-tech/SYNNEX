@@ -312,8 +312,8 @@
 .synnex-ai-panel {
   position: fixed;
   z-index: 60;
-  inset: 18px 50% 76px auto;
-  translate: 50% 0;
+  inset: 18px auto 76px 50%;
+  translate: -50% 0;
   width: min(1120px, calc(100vw - 40px));
   height: auto;
   max-height: calc(100dvh - 94px);
@@ -391,8 +391,8 @@
 }
 @media (max-width: 700px) {
   .synnex-ai-panel {
-    inset: 8px 50% 58px auto;
-    translate: 50% 0;
+    inset: 8px auto 58px 50%;
+    translate: -50% 0;
     width: calc(100vw - 16px);
     max-height: calc(100dvh - 66px);
     padding: .85rem;
