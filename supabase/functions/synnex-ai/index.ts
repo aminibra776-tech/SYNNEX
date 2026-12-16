@@ -164,12 +164,12 @@ Deno.serve(async (req: Request) => {
         }
         const name = file.name.trim().slice(0, 160);
         if (file.mimeType === "text/plain") {
-          if (typeof file.text !== "string" || file.text.length > 20000) return json({ error: "Text attachments must be 20,000 characters or fewer." }, 400);
+          if (typeof file.text !== "string" || file.text.length > 30000) return json({ error: "Text attachments must be 30,000 characters or fewer." }, 400);
           parts.push({ text: `\n\nATTACHED FILE (${name}):\n${file.text}` });
           latestAttachment = { name, mimeType: file.mimeType, text: file.text };
         } else if (["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"].includes(file.mimeType)) {
-          if (typeof file.data !== "string" || file.data.length > 5_600_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) {
-            return json({ error: "The attached file is invalid or exceeds the 4 MB limit." }, 400);
+          if (typeof file.data !== "string" || file.data.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) {
+            return json({ error: "The attached file is invalid or exceeds the 5 MB limit." }, 400);
           }
           parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
           latestAttachment = { name, mimeType: file.mimeType, data: file.data };
