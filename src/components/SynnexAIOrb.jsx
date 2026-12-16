@@ -66,11 +66,6 @@ export default function SynnexAIOrb({ classId }) {
     transcript.scrollTop += responseTop - transcriptTop - 8;
   }, [messages]);
 
-  useEffect(() => {
-    document.body.classList.toggle('synnex-ai-open', open);
-    return () => document.body.classList.remove('synnex-ai-open');
-  }, [open]);
-
   function handlePointerDown(event) {
     if (event.button !== 0) return;
     const body = event.currentTarget.querySelector('.ai-orb-body');
