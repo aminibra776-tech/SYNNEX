@@ -1666,3 +1666,293 @@ select:focus-visible {
 .bubble-index {
   color: var(--brand-pink);
 }
+
+
+/* SYNNEX AI panel: viewport-owned layout, independent of dashboard transforms. */
+body.synnex-ai-open { overflow: hidden; }
+body.synnex-ai-open .synnex-ai-panel {
+  position: fixed;
+  z-index: 90;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1120px, calc(100vw - 24px));
+  height: calc(100dvh - 84px);
+  max-height: calc(100dvh - 84px);
+  min-height: 0;
+  margin: 0;
+  padding: clamp(14px, 2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(142,190,238,.32);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(12,29,53,.985), rgba(5,13,27,.99));
+  box-shadow: 0 28px 90px rgba(0,0,0,.58), 0 0 42px rgba(42,133,220,.14);
+}
+body.synnex-ai-open .synnex-ai-panel-heading,
+body.synnex-ai-open .ai-study-tools,
+body.synnex-ai-open .ai-chat-form { flex: 0 0 auto; }
+body.synnex-ai-open .ai-chat-transcript {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin-top: 14px;
+  padding: 6px 6px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scroll-behavior: auto;
+}
+body.synnex-ai-open .ai-chat-message { max-width: min(88%, 900px); }
+body.synnex-ai-open .ai-chat-message p {
+  font-size: clamp(.9rem, 1.05vw, 1rem);
+  line-height: 1.7;
+}
+body.synnex-ai-open .ai-study-tools { margin: 10px 0 8px; }
+body.synnex-ai-open .ai-study-actions { gap: 7px; }
+body.synnex-ai-open .ai-study-action { min-height: 36px; padding: 7px 11px; font-size: .76rem; }
+body.synnex-ai-open .ai-chat-form {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 9px;
+  border: 1px solid rgba(119,161,207,.28);
+  border-radius: 15px;
+  background: rgba(3,12,26,.72);
+}
+body.synnex-ai-open .ai-chat-file-input { display: none; }
+body.synnex-ai-open .ai-chat-attach,
+body.synnex-ai-open .ai-chat-file-chip {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid rgba(137,183,229,.3);
+  border-radius: 10px;
+  color: #c9e4ff;
+  background: rgba(49,104,160,.2);
+  font: inherit;
+  font-size: .76rem;
+  cursor: pointer;
+}
+body.synnex-ai-open .ai-chat-file-chip {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.synnex-ai-open .ai-chat-input {
+  flex: 1 1 calc(100% - 90px);
+  min-width: 0;
+  min-height: 62px;
+  max-height: 180px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid rgba(119,161,207,.25);
+  border-radius: 11px;
+  color: #eaf5ff;
+  background: rgba(3,12,26,.72);
+  font: inherit;
+  font-size: .95rem;
+  line-height: 1.5;
+}
+body.synnex-ai-open .ai-chat-send { min-width: 78px; min-height: 46px; }
+body.synnex-ai-open .ai-chat-error { flex: 0 0 100%; margin: 3px 0; }
+body.synnex-ai-open .ai-chat-footnote { display: none; }
+body.synnex-ai-open .ai-chat-attachment-label {
+  display: inline-block;
+  margin-top: 5px;
+  color: #a9c9e9;
+  font-size: .75rem;
+}
+body.synnex-ai-open .sora-watermark {
+  position: fixed;
+  z-index: 100;
+  top: auto;
+  bottom: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  color: rgba(164,196,239,.78);
+  font-size: clamp(.62rem, 1vw, .85rem);
+  letter-spacing: .14em;
+  text-shadow: 0 2px 12px rgba(0,0,0,.95);
+}
+@media (max-width: 700px) {
+  body.synnex-ai-open .synnex-ai-panel {
+    top: 8px;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 72px);
+    max-height: calc(100dvh - 72px);
+    padding: 12px;
+    border-radius: 16px;
+  }
+  body.synnex-ai-open .synnex-ai-panel h2 { font-size: 1.08rem; }
+  body.synnex-ai-open .ai-chat-transcript { margin-top: 10px; padding: 4px 2px 12px; }
+  body.synnex-ai-open .ai-chat-message { max-width: 96%; padding: 12px; }
+  body.synnex-ai-open .ai-chat-message p { font-size: .9rem; line-height: 1.62; }
+  body.synnex-ai-open .ai-study-tools { margin: 7px 0 6px; }
+  body.synnex-ai-open .ai-study-actions { gap: 5px; }
+  body.synnex-ai-open .ai-study-action { min-height: 32px; padding: 6px 8px; font-size: .68rem; }
+  body.synnex-ai-open .ai-chat-form { gap: 6px; padding: 7px; }
+  body.synnex-ai-open .ai-chat-attach { min-height: 34px; font-size: .72rem; }
+  body.synnex-ai-open .ai-chat-input { min-height: 54px; max-height: 120px; font-size: .9rem; }
+  body.synnex-ai-open .ai-chat-send { min-width: 64px; min-height: 44px; }
+  body.synnex-ai-open .sora-watermark { bottom: 8px; font-size: .62rem; letter-spacing: .1em; }
+}
+@media (max-height: 620px) {
+  body.synnex-ai-open .synnex-ai-panel { height: calc(100dvh - 64px); max-height: calc(100dvh - 64px); }
+  body.synnex-ai-open .ai-study-tools { margin: 4px 0; }
+  body.synnex-ai-open .ai-study-actions { gap: 4px; }
+  body.synnex-ai-open .ai-study-action { min-height: 28px; padding: 4px 7px; }
+}
+
+
+/* SYNNEX AI panel belongs in the dashboard flow, immediately below its orb. */
+.synnex-ai-zone.is-open {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 0;
+  margin-bottom: 0;
+  padding-bottom: clamp(5.5rem, 12vh, 8rem);
+}
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  position: static;
+  inset: auto;
+  z-index: 6;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(92%, 900px);
+  max-width: 900px;
+  max-height: none;
+  min-width: 0;
+  margin: clamp(2rem, 5vh, 3rem) auto 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  overflow: visible;
+}
+.hub-screen:has(.synnex-ai-zone.is-open) {
+  overflow: visible;
+}
+.synnex-ai-zone.is-open .ai-chat-transcript {
+  max-height: min(48vh, 520px);
+  min-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.synnex-ai-zone.is-open .ai-study-actions {
+  gap: .55rem;
+}
+.synnex-ai-zone.is-open .ai-chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .65rem;
+}
+.synnex-ai-zone.is-open .ai-chat-attach,
+.synnex-ai-zone.is-open .ai-chat-file-chip {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.synnex-ai-zone.is-open .ai-chat-input {
+  width: 100%;
+  min-height: 76px;
+  max-height: 180px;
+  resize: vertical;
+}
+@media (min-width: 701px) {
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    padding: clamp(1.35rem, 2.4vw, 2rem);
+  }
+  .synnex-ai-zone.is-open .ai-chat-transcript {
+    max-height: min(52vh, 560px);
+  }
+}
+@media (max-width: 700px) {
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    width: 92%;
+    max-width: none;
+    margin-top: 2.25rem;
+    margin-bottom: 0;
+    padding: 1rem;
+    border-radius: 16px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-transcript {
+    max-height: 42vh;
+    min-height: 150px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-form {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-input {
+    min-height: 82px;
+  }
+}
+
+
+/* The expanded AI workspace stays in the red-box area below the orb.
+   It is part of the page flow and leaves the founder watermark unobstructed. */
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+.synnex-ai-zone.is-open .ai-chat-transcript {
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+@media (max-width: 700px) {
+  .synnex-ai-zone.is-open {
+    padding-bottom: 88px;
+  }
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    width: 92%;
+    margin-top: 2.25rem;
+  }
+}
+
+
+/* Keep the founder mark below the expanded workspace, never underneath it. */
+.hub-screen:has(.synnex-ai-zone.is-open) {
+  overflow: visible;
+  padding-bottom: 0;
+}
+.hub-screen:has(.synnex-ai-zone.is-open) .sora-watermark {
+  top: auto;
+  right: auto;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+}
+.synnex-ai-zone.is-open {
+  padding-bottom: clamp(5.25rem, 10vh, 7rem);
+}
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  width: min(92%, 900px);
+  margin-top: clamp(1.5rem, 3vh, 2.25rem);
+}
+@media (max-width: 700px) {
+  .hub-screen:has(.synnex-ai-zone.is-open) .sora-watermark {
+    bottom: 10px;
+    font-size: .62rem;
+    letter-spacing: .1em;
+  }
+  .synnex-ai-zone.is-open {
+    padding-bottom: 5.5rem;
+  }
+}

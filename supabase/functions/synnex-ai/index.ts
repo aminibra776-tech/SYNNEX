@@ -155,27 +155,26 @@ Deno.serve(async (req: Request) => {
       if (!content || content.length > 4000) return json({ error: "Each message must be between 1 and 4,000 characters." }, 400);
       const parts: Array<Record<string, unknown>> = [{ text: content }];
       if (message.attachments !== undefined) {
-        if (index !== messages.length - 1 || message.role !== "user" || !Array.isArray(message.attachments) || message.attachments.length > 1) {
+        if (index !== messages.length - 1 || message.role !== "user" || !Array.isArray(message.attachments) || message.attachments.length !== 1) {
           return json({ error: "Attach one file to your latest message only." }, 400);
         }
-        for (const file of message.attachments) {
-          if (!file || typeof file.name !== "string" || typeof file.mimeType !== "string") {
-            return json({ error: "The attached file is invalid." }, 400);
+        const file = message.attachments[0];
+        if (!file || typeof file.name !== "string" || typeof file.mimeType !== "string") {
+          return json({ error: "The attached file is invalid." }, 400);
+        }
+        const name = file.name.trim().slice(0, 160);
+        if (file.mimeType === "text/plain") {
+          if (typeof file.text !== "string" || file.text.length > 30000) return json({ error: "Text attachments must be 30,000 characters or fewer." }, 400);
+          parts.push({ text: `\n\nATTACHED FILE (${name}):\n${file.text}` });
+          latestAttachment = { name, mimeType: file.mimeType, text: file.text };
+        } else if (["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"].includes(file.mimeType)) {
+          if (typeof file.data !== "string" || file.data.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) {
+            return json({ error: "The attached file is invalid or exceeds the 5 MB limit." }, 400);
           }
-          const name = file.name.trim().slice(0, 180);
-          if (file.mimeType === "text/plain") {
-            if (typeof file.text !== "string" || file.text.length > 30000) return json({ error: "Text attachments must be 30,000 characters or fewer." }, 400);
-            parts.push({ text: `\n\nATTACHED FILE (${name}):\n${file.text}` });
-            latestAttachment = { name, mimeType: file.mimeType, text: file.text };
-          } else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimeType) || file.mimeType === "application/pdf") {
-            if (typeof file.data !== "string" || file.data.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) {
-              return json({ error: "The attached file is invalid or exceeds the 5 MB limit." }, 400);
-            }
-            parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
-            latestAttachment = { name, mimeType: file.mimeType, data: file.data };
-          } else {
-            return json({ error: "Supported files are JPG, PNG, WEBP, GIF, PDF, TXT, Markdown and CSV." }, 415);
-          }
+          parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
+          latestAttachment = { name, mimeType: file.mimeType, data: file.data };
+        } else {
+          return json({ error: "Unsupported attachment type." }, 415);
         }
       }
       contents.push({ role: message.role === "assistant" ? "model" : "user", parts });
@@ -302,8 +301,7 @@ ${classContextText}`;
     ];
 
     for (const model of fallbackModels) {
-      // PDFs are currently handled by Gemini's native document input. Do not
-      // send a PDF to a fallback model that has not been verified for PDF input.
+      // PDF input remains on Gemini until PDF support is confirmed per fallback provider.
       if (latestAttachment?.mimeType === "application/pdf") continue;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 18000);

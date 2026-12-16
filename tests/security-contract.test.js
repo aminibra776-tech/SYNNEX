@@ -126,7 +126,6 @@ test('SYNNEX AI explains its class-context and resource-file boundaries to users
   assert.match(orb, /class announcements, deadlines, discussions, and available resources/);
   assert.match(orb, /attach a photo or supported file for analysis/);
   assert.doesNotMatch(orb, /Gemini-powered|Class context enabled/);
-  assert.match(orb, /\+ Add photo or file/);
 });
 
 
@@ -164,4 +163,32 @@ test('study shortcuts extend the existing SYNNEX AI composer without creating an
   assert.match(orb, /onClick=\{\(\) => setDraft\(action\.prompt\)\}/);
   assert.match(orb, /supabase\.functions\.invoke\('synnex-ai'/);
   assert.doesNotMatch(orb, /createClient\(|new SynnexAI|second assistant/i);
+});
+
+test('SYNNEX AI panel sits below the orb, adapts to both screen sizes, and leaves the watermark visible', () => {
+  const orb = readFileSync(new URL('../src/components/SynnexAIOrb.jsx', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../src/App.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(orb, /createPortal\(/);
+  assert.match(orb, /synnex-ai-zone/);
+  assert.match(orb, /responseTop - transcriptTop/);
+  assert.match(orb, /\+ Add photo or file/);
+  assert.match(orb, /<textarea/);
+  assert.match(styles, /\.synnex-ai-zone\.is-open \.synnex-ai-panel/);
+  assert.match(styles, /position: static !important/);
+  assert.match(styles, /width: 92%/);
+  assert.match(styles, /\.hub-screen:has\(\.synnex-ai-zone\.is-open\) \.sora-watermark/);
+  assert.match(styles, /bottom: 14px/);
+  assert.match(styles, /\.ai-chat-footnote \{ display: none; \}/);
+  assert.doesNotMatch(orb, /audio|mode selector|model selector/i);
+});
+
+test('AI attachments are bounded and validated without bypassing class access controls', () => {
+  const ai = readFileSync(new URL('../supabase/functions/synnex-ai/index.ts', import.meta.url), 'utf8');
+  assert.match(ai, /Attach one file to your latest message only/);
+  assert.match(ai, /7_000_000/);
+  assert.match(ai, /30,000 characters or fewer/);
+  assert.match(ai, /application\/pdf/);
+  assert.match(ai, /image_url/);
+  assert.match(ai, /supabase\.auth\.getUser\(token\)/);
+  assert.match(ai, /\.eq\("status", "approved"\)/);
 });

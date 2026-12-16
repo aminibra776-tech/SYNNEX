@@ -32,21 +32,21 @@ const STUDY_ACTIONS = [
 
 const WELCOME_MESSAGE = {
   role: 'assistant',
-  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. You can also attach a photo or supported file for analysis.",
+  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. You can attach a photo or supported file for analysis.",
 };
 
 export default function SynnexAIOrb({ classId }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [draft, setDraft] = useState('');
-  const [attachment, setAttachment] = useState(null);
-  const [attachmentError, setAttachmentError] = useState('');
-  const [copiedMessage, setCopiedMessage] = useState(-1);
-  const fileInputRef = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const transcriptRef = useRef(null);
   const latestAssistantRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentError, setAttachmentError] = useState('');
+  const [copiedMessage, setCopiedMessage] = useState(-1);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
 
@@ -60,12 +60,12 @@ export default function SynnexAIOrb({ classId }) {
 
   useEffect(() => {
     const transcript = transcriptRef.current;
-    if (transcript && latestAssistantRef.current) {
-      const transcriptTop = transcript.getBoundingClientRect().top;
-      const responseTop = latestAssistantRef.current.getBoundingClientRect().top;
-      transcript.scrollTop += responseTop - transcriptTop;
-    }
-  }, [messages, sending, open]);
+    const latest = latestAssistantRef.current;
+    if (!transcript || !latest) return;
+    const transcriptTop = transcript.getBoundingClientRect().top;
+    const responseTop = latest.getBoundingClientRect().top;
+    transcript.scrollTop += responseTop - transcriptTop - 8;
+  }, [messages]);
 
   function handlePointerDown(event) {
     if (event.button !== 0) return;
@@ -177,15 +177,15 @@ export default function SynnexAIOrb({ classId }) {
           if (text.length > 30000) throw new Error('Text files must contain 30,000 characters or fewer.');
           attachmentPayload = { name: attachment.name, mimeType: 'text/plain', text };
         } else {
-          throw new Error('Supported files: images, PDF, TXT, Markdown and CSV.');
+          throw new Error('Supported files: JPG, PNG, WEBP, GIF, PDF, TXT, Markdown and CSV.');
         }
       } catch (fileError) {
         setAttachmentError(fileError.message || 'Unable to read this file.');
         return;
       }
     }
-    const messageContent = content || (attachment ? `Please analyse the attached file: ${attachment.name}` : '');
-    const nextMessages = [...messages, { role: 'user', content: messageContent, attachments: attachmentPayload ? [attachmentPayload] : [] }];
+    const message = content || `Please analyse the attached file: ${attachment.name}`;
+    const nextMessages = [...messages, { role: 'user', content: message, attachments: attachmentPayload ? [attachmentPayload] : [] }];
     setMessages(nextMessages);
     setDraft('');
     setAttachment(null);
@@ -197,11 +197,7 @@ export default function SynnexAIOrb({ classId }) {
       const conversation = nextMessages
         .filter((message) => message !== WELCOME_MESSAGE)
         .slice(-12)
-        .map((message, index, recent) => ({
-          role: message.role,
-          content: message.content,
-          ...(index === recent.length - 1 && message.attachments?.length ? { attachments: message.attachments } : {}),
-        }));
+        .map((message, index, recent) => ({ role: message.role, content: message.content, ...(index === recent.length - 1 && message.attachments ? { attachments: message.attachments } : {}) }));
       const { data, error: invokeError } = await supabase.functions.invoke('synnex-ai', {
         body: { classId, messages: conversation },
       });
@@ -261,7 +257,7 @@ export default function SynnexAIOrb({ classId }) {
       </button>
 
       {open && (
-        <div className="synnex-ai-panel" id="synnex-ai-panel" role="region" aria-label="SYNNEX AI conversation">
+        <div className="synnex-ai-panel" id="synnex-ai-panel" role="dialog" aria-modal="true" aria-label="SYNNEX AI conversation">
           <div className="synnex-ai-panel-heading">
             <div>
               <span className="ai-panel-eyebrow">INTELLIGENCE LAYER</span>
@@ -320,9 +316,9 @@ export default function SynnexAIOrb({ classId }) {
           {!classId && <p className="ai-chat-error">Choose an approved class to use SYNNEX AI.</p>}
 
           <form className="ai-chat-form" onSubmit={handleSubmit}>
-            <input ref={fileInputRef} className="ai-chat-file-input" type="file" accept="image/*,application/pdf,.txt,.md,.csv" onChange={(event) => { setAttachment(event.target.files?.[0] || null); setAttachmentError(''); event.target.value = ''; }} />
+            <input ref={fileInputRef} className="ai-chat-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.txt,.md,.csv" onChange={(event) => { setAttachment(event.target.files?.[0] || null); setAttachmentError(''); event.target.value = ''; }} />
             <button className="ai-chat-attach" type="button" onClick={() => fileInputRef.current?.click()} disabled={sending || !classId}>+ Add photo or file</button>
-            {attachment && <button className="ai-chat-file-chip" type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">📎 {attachment.name} ×</button>}
+            {attachment && <button className="ai-chat-file-chip" type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">{attachment.name} ×</button>}
             <textarea
               className="ai-chat-input"
               value={draft}
