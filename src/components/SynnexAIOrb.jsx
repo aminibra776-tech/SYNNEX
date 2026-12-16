@@ -197,7 +197,11 @@ export default function SynnexAIOrb({ classId }) {
       const conversation = nextMessages
         .filter((message) => message !== WELCOME_MESSAGE)
         .slice(-12)
-        .map(({ role, content: text, attachments }) => ({ role, content: text, ...(attachments?.length ? { attachments } : {}) }));
+        .map((message, index, recent) => ({
+          role: message.role,
+          content: message.content,
+          ...(index === recent.length - 1 && message.attachments?.length ? { attachments: message.attachments } : {}),
+        }));
       const { data, error: invokeError } = await supabase.functions.invoke('synnex-ai', {
         body: { classId, messages: conversation },
       });
