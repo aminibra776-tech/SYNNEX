@@ -177,7 +177,7 @@ test('SYNNEX AI panel sits below the orb, adapts to both screen sizes, and leave
   assert.match(styles, /position: static !important/);
   assert.match(styles, /width: 92%/);
   assert.match(styles, /\.hub-screen:has\(\.synnex-ai-zone\.is-open\) \.sora-watermark/);
-  assert.match(styles, /bottom: 12px/);
+  assert.match(styles, /bottom: 14px/);
   assert.match(styles, /\.ai-chat-footnote \{ display: none; \}/);
   assert.doesNotMatch(orb, /audio|mode selector|model selector/i);
 });
