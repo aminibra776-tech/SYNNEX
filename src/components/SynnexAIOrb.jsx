@@ -41,6 +41,7 @@ export default function SynnexAIOrb({ classId }) {
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [attachmentError, setAttachmentError] = useState('');
+  const [copiedMessage, setCopiedMessage] = useState(-1);
   const fileInputRef = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -60,7 +61,9 @@ export default function SynnexAIOrb({ classId }) {
   useEffect(() => {
     const transcript = transcriptRef.current;
     if (transcript && latestAssistantRef.current) {
-      transcript.scrollTop = Math.max(0, latestAssistantRef.current.offsetTop - transcript.offsetTop);
+      const transcriptTop = transcript.getBoundingClientRect().top;
+      const responseTop = latestAssistantRef.current.getBoundingClientRect().top;
+      transcript.scrollTop += responseTop - transcriptTop;
     }
   }, [messages, sending, open]);
 
@@ -142,6 +145,16 @@ export default function SynnexAIOrb({ classId }) {
     setOpen((value) => !value);
   }
 
+  async function copyResponse(text, index) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMessage(index);
+      window.setTimeout(() => setCopiedMessage(-1), 1600);
+    } catch {
+      setError('Could not copy this response.');
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     const content = draft.trim();
@@ -151,7 +164,7 @@ export default function SynnexAIOrb({ classId }) {
     if (attachment) {
       try {
         if (attachment.size > 5 * 1024 * 1024) throw new Error('Files must be 5 MB or smaller.');
-        if (attachment.type.startsWith('image/') || attachment.type === 'application/pdf') {
+        if (['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'].includes(attachment.type)) {
           const dataUrl = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
@@ -270,6 +283,7 @@ export default function SynnexAIOrb({ classId }) {
                 <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
                 <p>{message.content}</p>
                 {message.attachments?.map((file) => <span className="ai-chat-attachment-label" key={file.name}>📎 {file.name}</span>)}
+                {message.role === 'assistant' && <button className="ai-chat-copy" type="button" onClick={() => copyResponse(message.content, index)}>{copiedMessage === index ? 'Copied' : 'Copy response'}</button>}
               </div>
             ))}
             {sending && (
