@@ -186,7 +186,7 @@ test('AI attachments are bounded and validated without bypassing class access co
   const ai = readFileSync(new URL('../supabase/functions/synnex-ai/index.ts', import.meta.url), 'utf8');
   assert.match(ai, /Attach one file to your latest message only/);
   assert.match(ai, /5_600_000/);
-  assert.match(ai, /20,000 characters or fewer/);
+  assert.match(ai, /30,000 characters or fewer/);
   assert.match(ai, /application\/pdf/);
   assert.match(ai, /image_url/);
   assert.match(ai, /supabase\.auth\.getUser\(token\)/);
