@@ -145,40 +145,16 @@ Deno.serve(async (req: Request) => {
     const classContextText = JSON.stringify(classContext);
 
     const contents = [];
-    let latestAttachment: { name: string; mimeType: string; data?: string; text?: string } | null = null;
-    for (let index = 0; index < messages.length; index += 1) {
-      const message = messages[index];
+    for (const message of messages) {
       if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string") {
         return json({ error: "The conversation contains an invalid message." }, 400);
       }
       const content = message.content.trim();
       if (!content || content.length > 4000) return json({ error: "Each message must be between 1 and 4,000 characters." }, 400);
-      const parts: Array<Record<string, unknown>> = [{ text: content }];
-      if (message.attachments !== undefined) {
-        if (index !== messages.length - 1 || message.role !== "user" || !Array.isArray(message.attachments) || message.attachments.length > 1) {
-          return json({ error: "Attach one file to your latest message only." }, 400);
-        }
-        for (const file of message.attachments) {
-          if (!file || typeof file.name !== "string" || typeof file.mimeType !== "string") {
-            return json({ error: "The attached file is invalid." }, 400);
-          }
-          const name = file.name.trim().slice(0, 180);
-          if (file.mimeType === "text/plain") {
-            if (typeof file.text !== "string" || file.text.length > 30000) return json({ error: "Text attachments must be 30,000 characters or fewer." }, 400);
-            parts.push({ text: `\n\nATTACHED FILE (${name}):\n${file.text}` });
-            latestAttachment = { name, mimeType: file.mimeType, text: file.text };
-          } else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimeType) || file.mimeType === "application/pdf") {
-            if (typeof file.data !== "string" || file.data.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) {
-              return json({ error: "The attached file is invalid or exceeds the 5 MB limit." }, 400);
-            }
-            parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
-            latestAttachment = { name, mimeType: file.mimeType, data: file.data };
-          } else {
-            return json({ error: "Supported files are JPG, PNG, WEBP, GIF, PDF, TXT, Markdown and CSV." }, 415);
-          }
-        }
-      }
-      contents.push({ role: message.role === "assistant" ? "model" : "user", parts });
+      contents.push({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [{ text: content }],
+      });
     }
     if (contents[contents.length - 1]?.role !== "user") {
       return json({ error: "Your latest message must be from you." }, 400);
@@ -225,20 +201,10 @@ ${classContextText}`;
     const openRouterApiKey = Deno.env.get("OPENROUTER_API_KEY");
     const chatMessages = [
       { role: "system", content: systemPrompt },
-      ...messages.map((message: { role: string; content: string; attachments?: Array<{ name: string; mimeType: string; data?: string; text?: string }> }) => {
-        const file = message.attachments?.[0];
-        if (!file) return { role: message.role, content: message.content };
-        if (file.mimeType.startsWith("image/") && file.data) {
-          return { role: message.role, content: [
-            { type: "text", text: message.content },
-            { type: "image_url", image_url: { url: `data:${file.mimeType};base64,${file.data}` } },
-          ] };
-        }
-        if (file.mimeType === "text/plain" && file.text) {
-          return { role: message.role, content: `${message.content}\n\nATTACHED FILE (${file.name}):\n${file.text}` };
-        }
-        return { role: message.role, content: message.content };
-      }),
+      ...messages.map((message: { role: string; content: string }) => ({
+        role: message.role,
+        content: message.content,
+      })),
     ];
 
     // Gemini remains primary. Any provider error or timeout triggers the
@@ -302,9 +268,6 @@ ${classContextText}`;
     ];
 
     for (const model of fallbackModels) {
-      // PDFs are currently handled by Gemini's native document input. Do not
-      // send a PDF to a fallback model that has not been verified for PDF input.
-      if (latestAttachment?.mimeType === "application/pdf") continue;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 18000);
       try {
