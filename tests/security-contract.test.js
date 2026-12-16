@@ -165,16 +165,19 @@ test('study shortcuts extend the existing SYNNEX AI composer without creating an
   assert.doesNotMatch(orb, /createClient\(|new SynnexAI|second assistant/i);
 });
 
-test('SYNNEX AI panel is viewport-sized, responsive, and keeps the founder watermark visible', () => {
+test('SYNNEX AI panel sits below the orb, adapts to both screen sizes, and leaves the watermark visible', () => {
   const orb = readFileSync(new URL('../src/components/SynnexAIOrb.jsx', import.meta.url), 'utf8');
   const styles = readFileSync(new URL('../src/App.css', import.meta.url), 'utf8');
-  assert.match(orb, /createPortal\(/);
+  assert.doesNotMatch(orb, /createPortal\(/);
+  assert.match(orb, /synnex-ai-zone/);
   assert.match(orb, /responseTop - transcriptTop/);
   assert.match(orb, /\+ Add photo or file/);
   assert.match(orb, /<textarea/);
-  assert.match(styles, /body\.synnex-ai-open \.synnex-ai-panel/);
-  assert.match(styles, /height: calc\(100dvh - 84px\)/);
-  assert.match(styles, /body\.synnex-ai-open \.sora-watermark/);
+  assert.match(styles, /\.synnex-ai-zone\.is-open \.synnex-ai-panel/);
+  assert.match(styles, /position: static !important/);
+  assert.match(styles, /width: 92%/);
+  assert.match(styles, /\.hub-screen:has\(\.synnex-ai-zone\.is-open\) \.sora-watermark/);
+  assert.match(styles, /bottom: 12px/);
   assert.match(styles, /\.ai-chat-footnote \{ display: none; \}/);
   assert.doesNotMatch(orb, /audio|mode selector|model selector/i);
 });
