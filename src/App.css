@@ -1603,3 +1603,66 @@ select:focus-visible {
 .hub-screen:has(.synnex-ai-panel) .sora-watermark {
   color: rgba(133, 177, 231, 0.46);
 }
+
+
+/* =========================================================
+   SYNNEX brand palette
+   Navy anchors the interface, white carries content, and
+   pink is reserved for meaningful interactive emphasis.
+   ========================================================= */
+
+.brand-title,
+.eyebrow {
+  color: var(--brand-pink);
+}
+
+.nav-btn.active {
+  background-color: rgba(242, 138, 184, 0.12);
+  border-color: rgba(242, 138, 184, 0.62);
+  color: var(--brand-white);
+}
+
+.class-pill {
+  color: var(--brand-pink);
+  border-color: rgba(242, 138, 184, 0.24);
+}
+
+.btn-primary {
+  color: var(--brand-navy);
+  background: linear-gradient(135deg, var(--brand-pink), var(--brand-pink-soft));
+  box-shadow: 0 8px 22px rgba(217, 75, 140, 0.2);
+}
+
+.btn-primary:hover {
+  color: var(--brand-navy);
+  background: linear-gradient(135deg, #f6a0c5, #ffd0e3);
+}
+
+.badge {
+  color: var(--brand-pink-soft);
+  background-color: rgba(242, 138, 184, 0.14);
+}
+
+.input-field:focus,
+.textarea-field:focus,
+.role-select:focus,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline-color: var(--brand-pink);
+}
+
+.hub-bubble:hover,
+.hub-bubble:focus-visible {
+  border-color: rgba(242, 138, 184, 0.72);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.15),
+    0 0 0 4px rgba(242, 138, 184, 0.09),
+    0 22px 48px rgba(0, 0, 0, 0.34),
+    0 0 30px rgba(242, 138, 184, 0.14);
+}
+
+.bubble-index {
+  color: var(--brand-pink);
+}

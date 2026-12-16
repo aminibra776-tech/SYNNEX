@@ -1,14 +1,22 @@
 :root {
   color-scheme: dark;
-  --bg-deep: #050a14;
-  --bg-surface: #0a1424;
-  --bg-card: #101e33;
-  --bg-hover: #172b46;
-  --border-subtle: #263d5b;
-  --accent-primary: #2d83c8;
-  --accent-glow: #82caff;
-  --text-main: #edf5ff;
-  --text-muted: #91a6bf;
+
+  /* SYNNEX brand palette: navy blue, white, and pink. */
+  --brand-navy: #0b1b35;
+  --brand-white: #f7f9ff;
+  --brand-pink: #f28ab8;
+  --brand-pink-strong: #d94b8c;
+  --brand-pink-soft: #ffc4dc;
+
+  --bg-deep: #071426;
+  --bg-surface: #0c1d36;
+  --bg-card: #122744;
+  --bg-hover: #1a3555;
+  --border-subtle: #294765;
+  --accent-primary: var(--brand-pink);
+  --accent-glow: var(--brand-pink-soft);
+  --text-main: var(--brand-white);
+  --text-muted: #a5b5ca;
   --success: #37d49b;
   --warning: #f2b85b;
 }
@@ -48,6 +56,6 @@ button {
 }
 
 ::selection {
-  color: #ffffff;
-  background: rgba(53, 145, 213, 0.45);
+  color: var(--brand-navy);
+  background: rgba(242, 138, 184, 0.72);
 }
