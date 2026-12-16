@@ -42,6 +42,7 @@ export default function SynnexAIOrb({ classId }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const transcriptRef = useRef(null);
+  const latestAssistantRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
 
@@ -53,7 +54,9 @@ export default function SynnexAIOrb({ classId }) {
 
   useEffect(() => {
     const transcript = transcriptRef.current;
-    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+    if (transcript && latestAssistantRef.current) {
+      transcript.scrollTop = Math.max(0, latestAssistantRef.current.offsetTop - transcript.offsetTop);
+    }
   }, [messages, sending, open]);
 
   function handlePointerDown(event) {
@@ -230,6 +233,7 @@ export default function SynnexAIOrb({ classId }) {
               <div
                 className={`ai-chat-message ${message.role === 'user' ? 'is-user' : 'is-assistant'}`}
                 key={`${message.role}-${index}`}
+                ref={message.role === 'assistant' && index === messages.length - 1 ? latestAssistantRef : undefined}
               >
                 <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
                 <p>{message.content}</p>
@@ -264,20 +268,20 @@ export default function SynnexAIOrb({ classId }) {
           {!classId && <p className="ai-chat-error">Choose an approved class to use SYNNEX AI.</p>}
 
           <form className="ai-chat-form" onSubmit={handleSubmit}>
-            <input
+            <textarea
               className="ai-chat-input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask SYNNEX AI anything..."
               aria-label="Message SYNNEX AI"
               maxLength={4000}
+              rows={2}
               disabled={sending || !classId}
             />
             <button className="ai-chat-send" type="submit" disabled={sending || !classId || !draft.trim()}>
               {sending ? '...' : 'Send'}
             </button>
           </form>
-          <div className="ai-chat-footnote">Gemini-powered · Class context enabled · Check important answers</div>
         </div>
       )}
     </section>
