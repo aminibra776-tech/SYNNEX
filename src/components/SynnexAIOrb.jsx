@@ -32,7 +32,7 @@ const STUDY_ACTIONS = [
 
 const WELCOME_MESSAGE = {
   role: 'assistant',
-  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. I can see resource details, but not the files themselves.",
+  content: "I'm SYNNEX AI. I can explain topics, work through problems, prepare revision questions, and help you understand class announcements, deadlines, discussions, and available resources. You can also attach a photo or supported file for analysis.",
 };
 
 export default function SynnexAIOrb({ classId }) {
