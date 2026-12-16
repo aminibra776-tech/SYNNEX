@@ -1922,3 +1922,37 @@ body.synnex-ai-open .sora-watermark {
     margin-top: 2.25rem;
   }
 }
+
+
+/* Keep the founder mark below the expanded workspace, never underneath it. */
+.hub-screen:has(.synnex-ai-zone.is-open) {
+  overflow: visible;
+  padding-bottom: 0;
+}
+.hub-screen:has(.synnex-ai-zone.is-open) .sora-watermark {
+  top: auto;
+  right: auto;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+}
+.synnex-ai-zone.is-open {
+  padding-bottom: clamp(5.25rem, 10vh, 7rem);
+}
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  width: min(92%, 900px);
+  margin-top: clamp(1.5rem, 3vh, 2.25rem);
+}
+@media (max-width: 700px) {
+  .hub-screen:has(.synnex-ai-zone.is-open) .sora-watermark {
+    bottom: 10px;
+    font-size: .62rem;
+    letter-spacing: .1em;
+  }
+  .synnex-ai-zone.is-open {
+    padding-bottom: 5.5rem;
+  }
+}
