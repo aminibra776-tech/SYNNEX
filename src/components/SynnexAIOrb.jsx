@@ -327,7 +327,6 @@ export default function SynnexAIOrb({ classId }) {
               {sending ? '...' : 'Send'}
             </button>
           </form>
-          <div className="ai-chat-footnote">Gemini-powered · Class context enabled · Check important answers</div>
         </div>
       , document.body)}
     </section>
