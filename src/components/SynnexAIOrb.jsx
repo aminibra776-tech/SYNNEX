@@ -46,6 +46,7 @@ export default function SynnexAIOrb({ classId }) {
   const fileInputRef = useRef(null);
   const [attachment, setAttachment] = useState(null);
   const [attachmentError, setAttachmentError] = useState('');
+  const [copiedMessage, setCopiedMessage] = useState(-1);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
 
@@ -144,6 +145,16 @@ export default function SynnexAIOrb({ classId }) {
     setOpen((value) => !value);
   }
 
+  async function copyResponse(text, index) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMessage(index);
+      window.setTimeout(() => setCopiedMessage(-1), 1600);
+    } catch {
+      setError('Could not copy this response.');
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     const content = draft.trim();
@@ -152,7 +163,7 @@ export default function SynnexAIOrb({ classId }) {
     let attachmentPayload = null;
     if (attachment) {
       try {
-        if (attachment.size > 4 * 1024 * 1024) throw new Error('Files must be 4 MB or smaller.');
+        if (attachment.size > 5 * 1024 * 1024) throw new Error('Files must be 5 MB or smaller.');
         if (['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'].includes(attachment.type)) {
           const dataUrl = await new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -161,9 +172,9 @@ export default function SynnexAIOrb({ classId }) {
             reader.readAsDataURL(attachment);
           });
           attachmentPayload = { name: attachment.name, mimeType: attachment.type, data: String(dataUrl).split(',')[1] };
-        } else if (['text/plain', 'text/markdown', 'text/csv'].includes(attachment.type) || /\\.(txt|md|csv)$/i.test(attachment.name)) {
+        } else if (['text/plain', 'text/markdown', 'text/csv'].includes(attachment.type) || /\.(txt|md|csv)$/i.test(attachment.name)) {
           const text = await attachment.text();
-          if (text.length > 20000) throw new Error('Text files must contain 20,000 characters or fewer.');
+          if (text.length > 30000) throw new Error('Text files must contain 30,000 characters or fewer.');
           attachmentPayload = { name: attachment.name, mimeType: 'text/plain', text };
         } else {
           throw new Error('Supported files: JPG, PNG, WEBP, GIF, PDF, TXT, Markdown and CSV.');
@@ -272,6 +283,7 @@ export default function SynnexAIOrb({ classId }) {
                 <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
                 <p>{message.content}</p>
                 {message.attachments?.map((file) => <span className="ai-chat-attachment-label" key={file.name}>📎 {file.name}</span>)}
+                {message.role === 'assistant' && <button className="ai-chat-copy" type="button" onClick={() => copyResponse(message.content, index)}>{copiedMessage === index ? 'Copied' : 'Copy response'}</button>}
               </div>
             ))}
             {sending && (
