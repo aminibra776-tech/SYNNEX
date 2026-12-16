@@ -1813,19 +1813,31 @@ body.synnex-ai-open .sora-watermark {
 
 /* SYNNEX AI panel belongs in the dashboard flow, immediately below its orb. */
 .synnex-ai-zone.is-open {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   gap: 0;
-  margin-bottom: clamp(2rem, 5vh, 3.5rem);
+  margin-bottom: 0;
+  padding-bottom: clamp(5.5rem, 12vh, 8rem);
 }
 .synnex-ai-zone.is-open .synnex-ai-panel {
-  position: relative;
+  position: static;
   inset: auto;
   z-index: 6;
   flex: 0 0 auto;
-  width: min(calc(100% - 2rem), 900px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(92%, 900px);
   max-width: 900px;
   max-height: none;
-  margin: 3.8rem auto 0;
+  min-width: 0;
+  margin: clamp(2rem, 5vh, 3rem) auto 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
   overflow: visible;
 }
 .hub-screen:has(.synnex-ai-zone.is-open) {
@@ -1867,8 +1879,10 @@ body.synnex-ai-open .sora-watermark {
 }
 @media (max-width: 700px) {
   .synnex-ai-zone.is-open .synnex-ai-panel {
-    width: calc(100% - 1.25rem);
-    margin-top: 3.6rem;
+    width: 92%;
+    max-width: none;
+    margin-top: 2.25rem;
+    margin-bottom: 0;
     padding: 1rem;
     border-radius: 16px;
   }
@@ -1881,5 +1895,30 @@ body.synnex-ai-open .sora-watermark {
   }
   .synnex-ai-zone.is-open .ai-chat-input {
     min-height: 82px;
+  }
+}
+
+
+/* The expanded AI workspace stays in the red-box area below the orb.
+   It is part of the page flow and leaves the founder watermark unobstructed. */
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+.synnex-ai-zone.is-open .ai-chat-transcript {
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+@media (max-width: 700px) {
+  .synnex-ai-zone.is-open {
+    padding-bottom: 88px;
+  }
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    width: 92%;
+    margin-top: 2.25rem;
   }
 }
