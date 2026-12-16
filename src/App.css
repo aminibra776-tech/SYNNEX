@@ -1809,3 +1809,77 @@ body.synnex-ai-open .sora-watermark {
   body.synnex-ai-open .ai-study-actions { gap: 4px; }
   body.synnex-ai-open .ai-study-action { min-height: 28px; padding: 4px 7px; }
 }
+
+
+/* SYNNEX AI panel belongs in the dashboard flow, immediately below its orb. */
+.synnex-ai-zone.is-open {
+  width: 100%;
+  gap: 0;
+  margin-bottom: clamp(2rem, 5vh, 3.5rem);
+}
+.synnex-ai-zone.is-open .synnex-ai-panel {
+  position: relative;
+  inset: auto;
+  z-index: 6;
+  flex: 0 0 auto;
+  width: min( min(100% - 2rem, 900px), 900px);
+  max-width: 900px;
+  max-height: none;
+  margin: 3.8rem auto 0;
+  overflow: visible;
+}
+.hub-screen:has(.synnex-ai-zone.is-open) {
+  overflow: visible;
+}
+.synnex-ai-zone.is-open .ai-chat-transcript {
+  max-height: min(48vh, 520px);
+  min-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.synnex-ai-zone.is-open .ai-study-actions {
+  gap: .55rem;
+}
+.synnex-ai-zone.is-open .ai-chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .65rem;
+}
+.synnex-ai-zone.is-open .ai-chat-attach,
+.synnex-ai-zone.is-open .ai-chat-file-chip {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.synnex-ai-zone.is-open .ai-chat-input {
+  width: 100%;
+  min-height: 76px;
+  max-height: 180px;
+  resize: vertical;
+}
+@media (min-width: 701px) {
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    padding: clamp(1.35rem, 2.4vw, 2rem);
+  }
+  .synnex-ai-zone.is-open .ai-chat-transcript {
+    max-height: min(52vh, 560px);
+  }
+}
+@media (max-width: 700px) {
+  .synnex-ai-zone.is-open .synnex-ai-panel {
+    width: calc(100% - 1.25rem);
+    margin-top: 3.6rem;
+    padding: 1rem;
+    border-radius: 16px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-transcript {
+    max-height: 42vh;
+    min-height: 150px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-form {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+  .synnex-ai-zone.is-open .ai-chat-input {
+    min-height: 82px;
+  }
+}
