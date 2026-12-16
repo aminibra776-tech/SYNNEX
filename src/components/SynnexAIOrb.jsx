@@ -39,6 +39,9 @@ export default function SynnexAIOrb({ classId }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [draft, setDraft] = useState('');
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentError, setAttachmentError] = useState('');
+  const fileInputRef = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const transcriptRef = useRef(null);
@@ -49,6 +52,8 @@ export default function SynnexAIOrb({ classId }) {
   useEffect(() => {
     setMessages([WELCOME_MESSAGE]);
     setDraft('');
+    setAttachment(null);
+    setAttachmentError('');
     setError('');
   }, [classId]);
 
@@ -140,11 +145,38 @@ export default function SynnexAIOrb({ classId }) {
   async function handleSubmit(event) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || sending || !classId) return;
+    if ((!content && !attachment) || sending || !classId) return;
 
-    const nextMessages = [...messages, { role: 'user', content }];
+    let attachmentPayload = null;
+    if (attachment) {
+      try {
+        if (attachment.size > 5 * 1024 * 1024) throw new Error('Files must be 5 MB or smaller.');
+        if (attachment.type.startsWith('image/') || attachment.type === 'application/pdf') {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Could not read the selected file.'));
+            reader.readAsDataURL(attachment);
+          });
+          attachmentPayload = { name: attachment.name, mimeType: attachment.type, data: String(dataUrl).split(',')[1] };
+        } else if (['text/plain', 'text/markdown', 'text/csv'].includes(attachment.type) || /\.(txt|md|csv)$/i.test(attachment.name)) {
+          const text = await attachment.text();
+          if (text.length > 30000) throw new Error('Text files must contain 30,000 characters or fewer.');
+          attachmentPayload = { name: attachment.name, mimeType: 'text/plain', text };
+        } else {
+          throw new Error('Supported files: images, PDF, TXT, Markdown and CSV.');
+        }
+      } catch (fileError) {
+        setAttachmentError(fileError.message || 'Unable to read this file.');
+        return;
+      }
+    }
+    const messageContent = content || (attachment ? `Please analyse the attached file: ${attachment.name}` : '');
+    const nextMessages = [...messages, { role: 'user', content: messageContent, attachments: attachmentPayload ? [attachmentPayload] : [] }];
     setMessages(nextMessages);
     setDraft('');
+    setAttachment(null);
+    setAttachmentError('');
     setError('');
     setSending(true);
 
@@ -152,7 +184,7 @@ export default function SynnexAIOrb({ classId }) {
       const conversation = nextMessages
         .filter((message) => message !== WELCOME_MESSAGE)
         .slice(-12)
-        .map(({ role, content: text }) => ({ role, content: text }));
+        .map(({ role, content: text, attachments }) => ({ role, content: text, ...(attachments?.length ? { attachments } : {}) }));
       const { data, error: invokeError } = await supabase.functions.invoke('synnex-ai', {
         body: { classId, messages: conversation },
       });
@@ -237,6 +269,7 @@ export default function SynnexAIOrb({ classId }) {
               >
                 <span className="ai-chat-author">{message.role === 'user' ? 'YOU' : 'SYNNEX AI'}</span>
                 <p>{message.content}</p>
+                {message.attachments?.map((file) => <span className="ai-chat-attachment-label" key={file.name}>📎 {file.name}</span>)}
               </div>
             ))}
             {sending && (
@@ -265,9 +298,13 @@ export default function SynnexAIOrb({ classId }) {
           </div>
 
           {error && <p className="ai-chat-error" role="alert">{error}</p>}
+          {attachmentError && <p className="ai-chat-error" role="alert">{attachmentError}</p>}
           {!classId && <p className="ai-chat-error">Choose an approved class to use SYNNEX AI.</p>}
 
           <form className="ai-chat-form" onSubmit={handleSubmit}>
+            <input ref={fileInputRef} className="ai-chat-file-input" type="file" accept="image/*,application/pdf,.txt,.md,.csv" onChange={(event) => { setAttachment(event.target.files?.[0] || null); setAttachmentError(''); event.target.value = ''; }} />
+            <button className="ai-chat-attach" type="button" onClick={() => fileInputRef.current?.click()} disabled={sending || !classId}>+ Add photo or file</button>
+            {attachment && <button className="ai-chat-file-chip" type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment">📎 {attachment.name} ×</button>}
             <textarea
               className="ai-chat-input"
               value={draft}
@@ -278,7 +315,7 @@ export default function SynnexAIOrb({ classId }) {
               rows={2}
               disabled={sending || !classId}
             />
-            <button className="ai-chat-send" type="submit" disabled={sending || !classId || !draft.trim()}>
+            <button className="ai-chat-send" type="submit" disabled={sending || !classId || (!draft.trim() && !attachment)}>
               {sending ? '...' : 'Send'}
             </button>
           </form>
