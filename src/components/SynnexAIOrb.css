@@ -376,6 +376,7 @@
 .ai-chat-input:focus { border: 0; outline: 0; }
 .ai-chat-send { min-height: 46px; min-width: 82px; }
 .ai-chat-error { flex: 0 0 auto; }
+.hub-screen:has(.synnex-ai-panel) { overflow: visible; }
 .hub-screen:has(.synnex-ai-panel) .sora-watermark {
   position: fixed;
   z-index: 80;
